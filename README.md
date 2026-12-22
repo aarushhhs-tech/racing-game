@@ -1,5 +1,7 @@
 # Apex Shift • Meridian City
 
+[Play Apex Shift in your browser](https://aarushhhs-tech.github.io/racing-game/)
+
 Choose **Meridian · Open world** and press **Enter city**. You spawn inside the cyan race zone. Start Neon Mile immediately or drive away to explore. Use the colored markers on the map to find Harbor Rush and Skyline Run. Follow the arrow and turquoise road markings, or take your own route through each checkpoint. Race three AI opponents, avoid traffic, and save your best times locally. Hold brake to reverse.
 
 Open index.html in a desktop browser. For gamepads, use HTTPS or run python -m http.server locally and open http://localhost:8000. Press a controller button to wake it. Uses the standard browser gamepad layout.
