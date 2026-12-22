@@ -4,6 +4,12 @@
 
 Pick the free **Toyota Supra**, choose **Meridian · Open world**, and hit **Enter city**. The cyan start zone is right in front of you. Press E to race or drive straight one block north to the green marker for **Kai Works**.
 
+## Night streets
+
+The city's 81 intersections run staggered traffic lights. Watch the overhead signals, the sidewalk countdowns, and brake lights in the outer lanes. Both directions stop for the pedestrian crossing phase. Taxis and vans share the roads. Civilian traffic yields to approaching races when it has room to stop. The lights guide the player without forcing a stop.
+
+Look for the elevated train above the avenue at Kai Works and the illuminated festival gates at each race start. Press H or click the left stick to honk.
+
 ## Street career
 
 Start with $3,500. Each finish pays according to position. A win pays $12,500 on Neon Mile, $16,500 on Harbor Rush, or $21,000 on Skyline Run. Classic circuits pay $6,000 per lap for first place. Pause and choose Garage to spend winnings. Preview a locked car, choose Buy, then enter the city. Custom builds remain free.
