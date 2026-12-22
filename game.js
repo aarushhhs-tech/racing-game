@@ -1,0 +1,619 @@
+'use strict';
+const rawPath = (...pts) => pathLen(pts.map(([x, z, y = 0]) => point(x, z, y)));
+const coreCircuit = rawPath([0, 0], [0, -280], [280, -280], [280, 140], [0, 140], [0, 0]);
+const alleyCourse = rawPath(
+  [-350, 140],
+  [-350, -140],
+  [-420, -140],
+  [-420, -350],
+  [-280, -350],
+  [-280, -70],
+  [-350, -70],
+  [-350, 140],
+);
+const dockCircuit = rawPath([420, 210], [420, -280], [280, -280], [280, 280], [420, 280], [420, 210]);
+const reversePath = (p) => pathLen([...p.points].reverse());
+const events = [];
+function eventDef(d, name, type, route, laps, prize, rep, boss = '', goal = 0) {
+  const e = { id: events.length, d, name, type, route, laps, prize, rep, boss, goal, start: route.points[0] };
+  e.distance = route.length * laps;
+  events.push(e);
+}
+eventDef(0, 'Prism Grand Prix', 'Circuit', coreCircuit, 2, 12500, 110);
+eventDef(0, 'Laser Line', 'Drag', rawPath([-140, 420], [-140, -420]), 1, 8500, 100);
+eventDef(
+  0,
+  'After Hours',
+  'Sprint',
+  rawPath([140, 140], [140, -140], [-140, -140], [-140, 280], [280, 280]),
+  1,
+  18500,
+  130,
+  'Vex',
+);
+eventDef(
+  1,
+  'Lantern Dash',
+  'Sprint',
+  rawPath([-420, 350], [-420, 70], [-350, 70], [-350, -280], [-140, -280]),
+  1,
+  14500,
+  120,
+);
+eventDef(
+  1,
+  'Paper Tigers',
+  'Drift',
+  rawPath([-280, 280], [-280, -70], [-420, -70], [-420, -280], [-350, -280], [-350, 210]),
+  1,
+  17500,
+  120,
+  '',
+  650,
+);
+eventDef(1, 'Needle Eye', 'Circuit', alleyCourse, 1, 21500, 145, 'Aya');
+eventDef(2, 'Freight Train', 'Drag', rawPath([420, -420], [420, 420]), 1, 15500, 140);
+eventDef(2, 'Crane Chase', 'Circuit', dockCircuit, 2, 18500, 160);
+eventDef(
+  2,
+  'Deep Water',
+  'Sprint',
+  rawPath([280, -420], [420, -420], [420, 140], [280, 140], [280, -140], [0, -140]),
+  1,
+  25500,
+  175,
+  'Kestrel',
+);
+eventDef(3, 'Halo Rush', 'Highway', loopPath, 1, 24000, 175);
+eventDef(
+  3,
+  'Overdrive',
+  'Highway',
+  pathLen([...loopPath.points.slice(36, -1), ...loopPath.points.slice(0, 37)].reverse()),
+  1,
+  35000,
+  210,
+  'Flux',
+);
+eventDef(4, 'Cloud Nine', 'Drift', climbPath, 1, 23500, 190, '', 1300);
+eventDef(4, 'The Last Light', 'Sprint', reversePath(climbPath), 1, 50000, 300, 'Sol');
+
+const rivalStyles = [
+  { name: 'Nova', speed: 44, corner: 0.78, accel: 7.8, color: '#ff3765', label: 'late braker' },
+  { name: 'Echo', speed: 42, corner: 1.12, accel: 7.3, color: '#fba638', label: 'corner specialist' },
+  { name: 'Zephyr', speed: 47, corner: 0.72, accel: 8.7, color: '#ad61ff', label: 'sprinter' },
+];
+function lockReason(e) {
+  if (profile.rep < thresholds[e.d]) return thresholds[e.d] + ' REP required';
+  if (e.boss && !events.some((a) => a.d === e.d && !a.boss && profile.won.includes(a.id)))
+    return 'Win a local event first';
+  return '';
+}
+const player = {
+  ...home,
+  v: 0,
+  drift: 0,
+  steer: 0,
+  damage: 0,
+  roll: 0,
+  pitch: 0,
+  boost: false,
+  gear: 1,
+  rpm: 900,
+  brake: false,
+};
+let car,
+  stats,
+  driver = null,
+  foot = null,
+  focusYaw = 0,
+  explosion = 0,
+  shake = 0,
+  hitWait = 0,
+  boostLeft = 0,
+  bonusTime = 0,
+  bonusText = '',
+  selected = 0,
+  gps = null,
+  navPath = [],
+  navWait = 0,
+  gamepadActive = false,
+  keys = {},
+  pad = {},
+  race = null,
+  summary = null,
+  previousButtons = [];
+const cops = [],
+  traffic = [],
+  rivals = [],
+  particles = [],
+  police = { heat: 0, escape: 0, busted: 0, pressure: 0, trail: [], alert: 0 };
+const driverPos = () => foot || player;
+function setVehicle(i) {
+  removeCar(car);
+  car = vehicle(profile.garage[i]);
+  stats = specs(i);
+  boostLeft = stats.nitro;
+  pose(car, player, 0);
+}
+function place(p, yaw = p.yaw || 0) {
+  Object.assign(player, {
+    x: p.x,
+    z: p.z,
+    y: p.y || 0,
+    yaw,
+    v: 0,
+    drift: 0,
+    steer: 0,
+    roll: 0,
+    pitch: p.pitch || 0,
+    boost: false,
+    rpm: 900,
+    gear: 1,
+    brake: false,
+  });
+  focusYaw = yaw;
+  hitWait = 0.8;
+  shake = 0;
+  car.visible = true;
+  foot = null;
+  if (driver) driver.visible = false;
+  frameNum = 0;
+  pose(car, player, 0);
+}
+function aimAt(target) {
+  gps = target;
+  navWait = 0;
+  navPath = [];
+}
+function clearRace() {
+  for (let r of rivalPool) scene.remove(r);
+  rivals.length = 0;
+  race = null;
+  raceGate.visible = false;
+}
+function enterCity(reset = true) {
+  if (reset) {
+    clearRace();
+    resetPolice();
+    setVehicle(profile.car);
+    player.damage = 0;
+    place(home);
+    aimAt(events[selected].start);
+  }
+  state = 'drive';
+  keys = {};
+  menuOff();
+  audioOn();
+  if (reset) toast('Port Luma  /  Drive forward to race • M for map', 4);
+}
+function currentHint() {
+  let p = driverPos();
+  if (dist(p, workshop) < 17) return { type: 'shop', name: 'Kai Works • Parts' };
+  if (dist(p, home) < 13) return { type: 'garage', name: 'Home garage' };
+  let e = events.find((e) => dist(p, e.start) < 17);
+  return e ? { type: 'event', e, name: e.name } : null;
+}
+function interact() {
+  if (race || explosion) return;
+  if (police.heat) {
+    toast('Lose your tail first');
+    return;
+  }
+  let area = currentHint();
+  if (foot && dist(player, foot) > 17) {
+    toast('Bring your car closer first');
+    return;
+  }
+  if (!area) {
+    openMenu('map');
+    return;
+  }
+  if (area.type === 'event') {
+    selected = area.e.id;
+    openMenu('map');
+  } else if (area.type === 'garage') backHome();
+  else {
+    player.v = 0;
+    openMenu('parts');
+  }
+}
+function exitCar() {
+  if (race || explosion || police.heat) return toast('Finish the run first');
+  if (foot) {
+    if (dist(foot, player) > 4.5) return toast('Move closer to the car or press R');
+    foot = null;
+    driver.visible = false;
+    focusYaw = player.yaw;
+    return;
+  }
+  if (abs(player.v) > 2) return toast('Stop before getting out');
+  player.v = 0;
+  player.boost = false;
+  foot = {
+    x: player.x + 1.75 * cos(player.yaw),
+    z: player.z + 1.75 * sin(player.yaw),
+    yaw: player.yaw,
+    v: 0,
+    y: player.y,
+  };
+  if (surface(foot).edge > 0) {
+    foot.x -= 3.5 * cos(player.yaw);
+    foot.z -= 3.5 * sin(player.yaw);
+  }
+  driver.visible = true;
+  toast('On foot  /  F to enter • Shift to sprint');
+}
+function beginRace(e) {
+  let reason = lockReason(e);
+  if (reason) return toast(reason);
+  if (police.heat) return toast('Escape pursuit first');
+  clearRace();
+  resetPolice();
+  explosion = 0;
+  selected = e.id;
+  aimAt(null);
+  const route = e.route,
+    drag = e.type === 'Drag',
+    slide = e.type === 'Drift';
+  const checkpoints = [];
+  for (let i = 1; i < route.points.length; i++) {
+    const t = route.lengths[i];
+    if (
+      i === route.points.length - 1 ||
+      t - (checkpoints.at(-1) || 0) >= 68 ||
+      dist(route.points[i], route.points[i + 1]) > 58
+    )
+      checkpoints.push(t);
+  }
+  race = {
+    e,
+    t: -3,
+    lap: 1,
+    lapTime: 0,
+    lapStart: 0,
+    bestLap: Infinity,
+    score: 0,
+    progress: 0,
+    cp: 0,
+    checkpoints,
+    place: 1,
+    shiftTime: 0,
+    perfect: 0,
+  };
+  let n = slide ? 0 : e.boss || drag ? 1 : 3;
+  let gap = e.d === 1 ? 2.5 : 3.45;
+  let start = along(route, 0, n === 3 ? gap * 0.5 : n ? gap : 0);
+  place(start);
+  player.damage = 0;
+  boostLeft = stats.nitro;
+  bonusTime = 0;
+  particles.length = 0;
+  for (let i = 0; i < n; i++) {
+    let style = { ...rivalStyles[i] };
+    if (e.boss) Object.assign(style, { name: e.boss, speed: 54, corner: 1.12, accel: 10, color: '#ff2478' });
+    let lane = n === 1 ? -gap : [-1.5 * gap, -0.5 * gap, 1.5 * gap][i];
+    let model = rivalPool[i];
+    model.visible = true;
+    scene.add(model);
+    model.userData.original.set(style.color);
+    let r = {
+      ...along(route, 0, lane),
+      ...style,
+      car: model,
+      lane,
+      run: 0,
+      v: 0,
+      done: false,
+      damage: 0,
+      delay: i * 0.17 + 0.19,
+    };
+    pose(model, r, 0);
+    rivals.push(r);
+  }
+  for (let a of traffic)
+    if (dist(a, player) < 34) {
+      a.s = (a.s + 100) % a.path.length;
+      moveTraffic(a);
+    }
+  keys = {};
+  state = 'drive';
+  menuOff();
+  audioOn();
+  updateGate();
+}
+// Read the bend beyond the gate, including the seam between laps.
+function approachingTurn() {
+  if (!race) return null;
+  let e = race.e,
+    path = e.route,
+    d = targetDistance();
+  if (e.type === 'Drag' || e.type === 'Highway' || (d === path.length && race.lap === e.laps)) return null;
+  let q = along(path, d),
+    out = along(path, d === path.length ? 5 : d + 5);
+  let bend = delta(out.yaw - along(path, d - 5).yaw);
+  if (abs(bend) < 0.57) return null;
+  let left = dist(q, player),
+    target = (e.d === 1 ? 12.2 : 17.5) * stats.grip;
+  return {
+    bend,
+    left,
+    limit: sqrt(target * target + 2 * stats.braking * 0.96 * max(0, left - (e.d === 1 ? 12 : 17))),
+  };
+}
+function targetDistance() {
+  let r = race;
+  return r.checkpoints[r.cp];
+}
+function updateGate() {
+  let path = race.e.route,
+    d = targetDistance(),
+    q = along(path, d);
+  raceGate.position.set(q.x, q.y, q.z);
+  raceGate.rotation.y = -q.yaw;
+  raceGate.visible = true;
+}
+function resetPosition() {
+  if (explosion) return;
+  if (foot) {
+    foot = null;
+    driver.visible = false;
+    focusYaw = player.yaw;
+    return;
+  }
+  if (race) {
+    let d = race.cp ? race.checkpoints[race.cp - 1] : 0;
+    place(along(race.e.route, min(d + 0.25, race.e.route.length)));
+    if (race.t >= 0) {
+      race.t += 2;
+      for (let rival of rivals) for (let i = 0; i < 60; i++) moveRival(rival, 1 / 30);
+    }
+    toast('Checkpoint reset • +2 s');
+  } else {
+    let hit = surface(player),
+      a = hit.e.heading;
+    if (abs(delta(player.yaw - a)) > PI / 2) a += PI;
+    if (dist(player, climbPath.points.at(-1)) < 21) a = along(climbPath, climbPath.length).yaw + PI;
+    place(hit, a);
+    if (police.heat) police.busted = min(2.4, police.busted + 0.5);
+  }
+}
+function shiftGear(dir) {
+  if (!race || race.e.type !== 'Drag' || race.t < 0 || race.shiftTime > 0) return;
+  let gear = clamp(player.gear + dir, 1, 6);
+  if (gear === player.gear) return;
+  let great = dir > 0 && player.rpm / stats.redline >= 0.82 && player.rpm / stats.redline <= 1;
+  player.gear = gear;
+  race.shiftTime = great ? 0.07 : 0.23;
+  if (great) {
+    race.perfect++;
+    boostLeft = min(stats.nitro, boostLeft + 0.42);
+    awardFX('Perfect shift');
+  }
+}
+function moveRival(r, dt) {
+  if (r.done || race.t < r.delay) return;
+  let path = race.e.route,
+    type = race.e.type,
+    local = r.run % path.length;
+  let speed = type === 'Drag' ? 67 : type === 'Highway' ? r.speed * 1.47 : r.speed;
+  for (let ahead = 0; ahead <= 84; ahead += 7) {
+    let d = local + ahead;
+    if (d >= path.length && race.e.laps === 1) break;
+    let sample = (t) =>
+      along(path, t > path.length && race.e.laps > 1 ? t % path.length : min(t, path.length));
+    let bend = abs(delta(sample(d).yaw - sample(d + 13).yaw));
+    if (bend > 0.018) speed = min(speed, sqrt((260 * r.corner) / bend + 25 * ahead));
+  }
+  if (type === 'Drag') r.accel = race.e.d === 0 ? 8.3 : 9.2;
+  r.v = clamp(speed, r.v - dt * 17, r.v + dt * r.accel);
+  r.run += r.v * dt;
+  r.done = r.run >= race.e.distance;
+  let d = r.done ? path.length : r.run % path.length,
+    lead = along(path, min(d + 10, path.length));
+  let q = along(path, d, r.lane * clamp(1 - abs(delta(lead.yaw - along(path, d).yaw)) * 0.45, 0.28, 1));
+  r.x = approach(r.x, q.x, 15, dt);
+  r.z = approach(r.z, q.z, 15, dt);
+  r.y = q.y;
+  r.pitch = q.pitch;
+  r.yaw += delta(q.yaw - r.yaw) * min(1, dt * 7);
+  r.brake = speed < r.v;
+  if (r.done) r.car.visible = false;
+}
+function finishRace() {
+  let r = race,
+    e = r.e,
+    drift = e.type === 'Drift',
+    win = drift ? r.score >= e.goal : r.place === 1;
+  let factor = win ? 1 : drift ? 0.17 : [0, 1, 0.53, 0.33, 0.22][r.place];
+  let cash = round(e.prize * factor),
+    rep = round(e.rep * factor);
+  let old = profile.results[e.id],
+    achieved = drift ? floor(r.score) : r.t,
+    record = !old || (drift ? achieved > old : achieved < old);
+  if (record) profile.results[e.id] = achieved;
+  if (win && !profile.won.includes(e.id)) profile.won.push(e.id);
+  let unlocked = cityNames.filter(
+    (_, i) => profile.rep < thresholds[i] && profile.rep + rep >= thresholds[i],
+  );
+  profile.cash += cash;
+  profile.rep += rep;
+  save();
+  summary = {
+    name: e.name,
+    title: win ? (e.boss ? 'Boss defeated' : 'Victory') : drift ? 'Finish' : 'Place ' + r.place,
+    detail:
+      (drift
+        ? floor(r.score) + ' / ' + e.goal + ' drift points'
+        : timer(r.t) + (e.laps > 1 ? ' • Best lap ' + timer(r.bestLap) : '')) +
+      (record ? ' • Personal best' : ''),
+    cash,
+    rep,
+    note: unlocked.length
+      ? 'Unlocked ' + unlocked.join(' & ')
+      : win && e.boss
+        ? 'Crown earned • ' + cityNames[e.d]
+        : win
+          ? 'District boss available'
+          : drift
+            ? 'Slide through bends to reach the target'
+            : 'Try a later braking point',
+  };
+  openMenu('results');
+}
+function advanceRace(dt) {
+  const r = race,
+    e = r.e,
+    path = e.route;
+  r.lapTime = r.t - r.lapStart;
+  for (let a of rivals) moveRival(a, dt);
+  let d = targetDistance(),
+    last = r.cp ? r.checkpoints[r.cp - 1] : 0;
+  let q = along(path, d),
+    away = dist(q, player);
+  r.progress = (r.lap - 1) * path.length + clamp(d - away, last, d);
+  r.place = 1 + rivals.filter((a) => a.run > r.progress + 0.15).length;
+  if (away > (e.d === 1 ? 9 : 13)) return;
+  if (r.cp === r.checkpoints.length - 1) {
+    r.bestLap = min(r.bestLap, r.lapTime);
+    if (r.lap === e.laps) {
+      r.place = 1 + rivals.filter((a) => a.done).length;
+      finishRace();
+      return;
+    }
+    r.lap++;
+    r.lapStart = r.t;
+    r.cp = 0;
+    toast('Final lap');
+  } else r.cp++;
+  updateGate();
+}
+function awardFX(t) {
+  bonusText = t;
+  bonusTime = 1.04;
+}
+function refill(rate, tag) {
+  if (!player.boost) boostLeft = min(stats.nitro, boostLeft + rate);
+  if (tag && bonusTime < 0.15) awardFX(tag);
+}
+const forwardRatios = [0.24, 0.405, 0.58, 0.74, 0.895, 1.05];
+function driveStep(dt, input) {
+  let p = player,
+    v = p.v,
+    speed = abs(v),
+    gearbox = race?.e.type === 'Drag';
+  let turn = input.turn,
+    gas = input.gas,
+    brake = input.brake;
+  let drift = input.drift && v > 7,
+    boost = input.boost && boostLeft > 0 && gas > 0.2 && v >= 0;
+  // Assist only on sharp, marked bends. Boost, handbrake and manual braking override it.
+  let turnInfo =
+    race && profile.assist !== false && v > 11 && !brake && !boost && !drift ? approachingTurn() : null;
+  if (turnInfo && v > turnInfo.limit) {
+    gas = 0;
+    brake = 1;
+  }
+  p.boost = !!boost;
+  p.brake = !!(brake || drift);
+  if (boost) boostLeft = max(0, boostLeft - dt);
+  if (!gearbox) p.gear = clamp(forwardRatios.findIndex((r) => speed < stats.maxV * r * 0.94) + 1 || 6, 1, 6);
+  let cap = stats.maxV * forwardRatios[p.gear - 1];
+  p.rpm = stats.redline * clamp(speed / cap + (speed < 3 ? 0.13 + gas * 0.11 : 0), 0.14, 1);
+  if (race) race.shiftTime = max(0, race.shiftTime - dt);
+  let power = stats.accel * (1 - p.damage * 0.0028) * (1 - Math.pow(speed / stats.maxV, 2.2));
+  if (gearbox) {
+    if (race.shiftTime > 0) power = 0;
+    else power *= clamp((speed / cap) * 1.4 + 0.25, 0.45, 1);
+  }
+  v += (gas * (v < 0 ? 22 : power) - brake * (v > 0 ? stats.braking : 7) + (boost ? 14 : 0)) * dt;
+  if (gearbox && v > cap + (p.gear === 6 ? 15 : 0)) v = max(cap + (p.gear === 6 ? 15 : 0), v - dt * 26);
+  let drag = 0.65 + (gas < 0.01 ? 1.55 : 0) + (drift ? 6.3 : 0) + abs(p.steer) * speed * 0.082;
+  v = Math.sign(v) * max(0, abs(v) - drag * dt);
+  p.v = clamp(v, -13, stats.maxV + 16);
+  p.steer = approach(p.steer, turn, drift ? 6 : 10, dt);
+  let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip;
+  if (gearbox) steerRate *= 0.4;
+  let steering = p.steer * clamp(v / 6, -1, 1);
+  p.yaw = delta(p.yaw + steering * (drift ? max(1.72, steerRate * 1.37) : steerRate) * dt);
+  p.drift = approach(
+    p.drift,
+    (drift ? 0.57 : 0.048) * p.steer * (profile.weather === 2 ? 1.13 : 1),
+    drift ? 4.4 : 6.5,
+    dt,
+  );
+  p.roll = approach(p.roll, p.steer * min(0.06, speed * 0.002), 6, dt);
+  if (abs(p.drift) > 0.17 && v > 7) {
+    refill(dt * 0.8, 'Drift');
+    if (race?.e.type === 'Drift') race.score += abs(p.drift) * v * dt * 68;
+  }
+  let heading = p.yaw - p.drift;
+  p.x += sin(heading) * dt * v;
+  p.z -= cos(heading) * dt * v;
+  let q = surface(p);
+  if (q.edge > -0.98) {
+    let nx = (p.x - q.x) / q.d,
+      nz = (p.z - q.z) / q.d;
+    p.x = q.x + nx * (q.e.width - 1.02);
+    p.z = q.z + nz * (q.e.width - 1.02);
+    let hit = (nx * sin(heading) - nz * cos(heading)) * v;
+    if (hit > 0) {
+      impact(hit, null, true);
+      if (hit > speed * 0.92) {
+        p.v *= -0.18;
+        p.drift = 0;
+      } else {
+        let align = q.e.heading;
+        if (abs(delta(align - p.yaw)) > PI / 2) align += PI;
+        p.yaw += delta(align - p.yaw) * 0.74;
+        p.v *= 0.79;
+        p.drift = 0;
+      }
+    }
+  }
+  p.y = q.y;
+  p.pitch = approach(p.pitch, atan2(q.e.b.y - q.e.a.y, q.e.len) * cos(p.yaw - q.e.heading), 14, dt);
+}
+function walkStep(dt, input) {
+  foot.yaw += input.turn * dt * 2.75;
+  foot.v = (input.gas - input.brake) * (input.boost ? 8 : 4.6);
+  let next = { x: foot.x + sin(foot.yaw) * foot.v * dt, z: foot.z - cos(foot.yaw) * foot.v * dt };
+  let q = surface(next);
+  if (q.edge < 1.27 && dist(player, next) > 1.06) Object.assign(foot, next, { y: q.y });
+}
+function updateView(dt) {
+  let p = driverPos(),
+    ratio = abs(p.v) / stats.maxV,
+    first = profile.camera === 2 && !foot && !explosion;
+  let target = p.yaw - (p.drift || 0) * 0.65;
+  focusYaw += delta(target - focusYaw) * (1 - Math.exp(-dt * (first ? 16 : 7)));
+  let yaw = first ? p.yaw : focusYaw;
+  let back = explosion ? 11 : foot ? 4.9 : [7.75, 10.5, -0.87][profile.camera],
+    height = explosion ? 4.7 : foot ? 2.65 : [3, 5.45, 1.35][profile.camera];
+  let look = foot ? 5 : first ? 25 : 12 + ratio * 6;
+  const vista = !foot && !first && !race ? clamp((p.y - 136) / 6, 0, 1) * clamp(1 - abs(p.v) / 17, 0, 1) : 0;
+  back += vista * 4.1;
+  height += vista * 4.7;
+  look += vista * 9;
+  // Pull the camera in around corners instead of passing through a facade.
+  while (back > 2.5 && surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3)
+    back -= 0.6;
+  let jiggle = (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
+  cam.position.set(
+    p.x - sin(yaw) * back + jiggle,
+    p.y + height - back * (p.pitch || 0) + jiggle * 0.52,
+    p.z + cos(yaw) * back,
+  );
+  lookPoint.set(
+    p.x + sin(yaw) * look,
+    p.y + (foot ? 1.25 : first ? 1.35 : 0.42) + look * (p.pitch || 0),
+    p.z - cos(yaw) * look,
+  );
+  cam.fov = approach(cam.fov, (foot ? 63 : 62 + ratio * 11) + (p.boost ? 13 : 0) + (W < H ? 13 : 0), 6, dt);
+  cam.updateProjectionMatrix();
+  car.visible = !first;
+  headlight.position.copy(car.position);
+  headlight.position.y += 0.79;
+  headlight.target.position.set(p.x + 12 * sin(p.yaw), p.y + 0.1, p.z - 12 * cos(p.yaw));
+  headlight.visible = !foot && profile.quality > 0;
+}

@@ -1,0 +1,997 @@
+'use strict';
+const menu = $('menu'),
+  hud = $('hud');
+let focusIndex = -1,
+  menuFrom = 'home',
+  shopFrom = 'home',
+  toastID,
+  garageYaw = 0.64,
+  dragging = null;
+let mapHits = [],
+  initial = true,
+  previousTime = 0;
+const escapeHTML = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
+  );
+const carName = (i) => escapeHTML(profile.garage[i].name || 'Custom');
+const isShowroom = () =>
+  ['home', 'garage', 'tune'].includes(state) ||
+  (state === 'settings' && menuFrom === 'home') ||
+  (state === 'map' && menuFrom === 'home');
+const selectOptions = (items, value) =>
+  items
+    .map(
+      (name, i) =>
+        '<option value="' + i + '" ' + (value === i ? 'selected' : '') + '>' + escapeHTML(name) + '</option>',
+    )
+    .join('');
+function toast(text, duration = 2) {
+  clearTimeout(toastID);
+  $('toast').hidden = false;
+  $('toast').textContent = text;
+  toastID = setTimeout(() => ($('toast').hidden = true), duration * 1000);
+}
+function btn(action, label, cls = '', attr = '') {
+  return (
+    '<button type=button data-action="' + action + '" class="' + cls + '" ' + attr + '>' + label + '</button>'
+  );
+}
+function primary(action, label) {
+  return btn(action, label + ' <span class=arrow>›</span>', 'primary');
+}
+function bar() {
+  return (
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <span class="cyan hideSmall"> /  MIDNIGHT</span></span></div><div class="wallet cluster"><span class=cyan>' +
+    profile.rep +
+    ' REP</span><span class=lime>' +
+    money(profile.cash) +
+    '</span></div></header>'
+  );
+}
+function caption(i) {
+  let p = specs(i);
+  return (
+    '<div class="caption"><div class="chip">' +
+    (profile.owned.includes(i) ? 'IN GARAGE' : 'SHOWROOM') +
+    '　 /　' +
+    escapeHTML(profile.garage[i].shape) +
+    '</div><h2>' +
+    carName(i) +
+    '</h2><span class=numbers>' +
+    p.hp +
+    ' HP　 /　' +
+    p.mass +
+    ' KG　 /　' +
+    escapeHTML(engines[profile.garage[i].e][0]) +
+    '</span></div>'
+  );
+}
+function shell(title, body, close = 'Back') {
+  return (
+    '<section class="panel"><div class=row><div class="eyebrow cyan">APEX SHIFT　/　AFTERGLOW</div>' +
+    btn('back', close, 'ghost') +
+    '</div><h2>' +
+    title +
+    '</h2>' +
+    body +
+    '</section>'
+  );
+}
+function homeScreen() {
+  let count = events.filter((e) => e.boss && profile.won.includes(e.id)).length;
+  return (
+    bar() +
+    '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>AFTERGLOW</div><div class=nav>' +
+    primary('drive', 'Enter city') +
+    btn('map', 'Race map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
+    btn('garage', 'Garage <span class="numbers cyan">' + profile.owned.length + ' CARS</span>') +
+    '</div></section>' +
+    caption(profile.car) +
+    '<footer><div class=flex>' +
+    btn('settings', 'Settings & controls', 'ghost') +
+    '<a class="chip hideSmall" href="classic.html">Classic ↗</a></div><span class=chip id=padNote>Drag to orbit　 /　 Enter to drive</span></footer>'
+  );
+}
+function garageScreen(tuning = false) {
+  let i = garageIndex,
+    c = profile.garage[i],
+    p = specs(i),
+    owned = profile.owned.includes(i),
+    price = roster[i][4],
+    rep = roster[i][5];
+  let names = roster.map(
+    (r, i) => profile.garage[i].name + (profile.owned.includes(i) ? '' : '   ·   ' + money(r[4])),
+  );
+  let top =
+    '<div class=row>' +
+    btn('prev', '‹', 'ghost', 'aria-label="Previous car"') +
+    '<select class="carsel fill" aria-label="Choose car" id=carSel>' +
+    selectOptions(names, i) +
+    '</select>' +
+    btn('next', '›', 'ghost', 'aria-label="Next car"') +
+    '</div>';
+  let info =
+    '<div class=metrics><div><strong>' +
+    p.hp +
+    '</strong><small>Power / HP</small></div><div><strong>' +
+    round(p.maxV * 2.237) +
+    '</strong><small>Est. MPH</small></div><div><strong>' +
+    p.mass +
+    '</strong><small>KG</small></div></div>';
+  let custom =
+    i === 15
+      ? '<label class=row><input class=fill id=customName maxlength=24 aria-label="Custom name" value="' +
+        carName(i) +
+        '"><select id=shapeSel aria-label="Body shape">' +
+        selectOptions(shapes, shapes.indexOf(c.shape)) +
+        '</select></label>'
+      : '';
+  let options =
+    custom +
+    '<label class=row>Engine swap<select id=engine>' +
+    selectOptions(
+      engines.map((m) => m[0] + ' · ' + m[1] + ' hp'),
+      c.e,
+    ) +
+    '</select></label>' +
+    '<div class=row><label class=flex>Paint<input type=color id=color value="' +
+    c.color +
+    '"></label><label class=flex>Glow<input type=color id=glow value="' +
+    c.glow +
+    '"></label></div>' +
+    '<label class=row>Wheels<select id=rim>' +
+    selectOptions(['Alloy five', 'Gold mesh', 'Graphite four', 'White turbine'], c.rim) +
+    '</select></label>' +
+    '<label class=row>Spoiler<select id=spoiler>' +
+    selectOptions(['Clean', 'Street lip', 'Track wing'], c.spoiler) +
+    '</select></label>';
+  let stats = [
+    ['Acceleration', p.accel / 20],
+    ['Handling', p.grip / 1.47],
+    ['Nitro', p.nitro / 7],
+  ]
+    .map(
+      ([s, n]) =>
+        '<div class=stat><small>' +
+        s +
+        '</small><i><b style="width:' +
+        min(100, n * 100) +
+        '%"></b></i></div>',
+    )
+    .join('');
+  let purchase =
+    rep > profile.rep
+      ? 'Unlock at ' + rep + ' REP'
+      : profile.cash < price
+        ? 'Need ' + money(price - profile.cash) + ' more'
+        : 'Buy for ' + money(price);
+  let content = tuning
+    ? options + info + primary('garage', 'Done')
+    : top +
+      info +
+      stats +
+      (owned
+        ? '<div class=split>' +
+          btn('tune', 'Customize') +
+          btn('parts', 'Upgrade') +
+          '</div><div style="height:10px"></div>' +
+          primary('use', 'Drive this car')
+        : primary('buy', purchase));
+  return (
+    bar() +
+    '<section class="panel left"><small class=cyan>' +
+    (tuning ? 'STYLE STUDIO' : 'MY GARAGE　 /　' + String(i + 1).padStart(2, '0') + ' OF ' + roster.length) +
+    '</small><h2 id=carTitle>' +
+    carName(i) +
+    '</h2>' +
+    content +
+    '</section>' +
+    caption(i) +
+    '<footer>' +
+    btn('back', '← Back', 'ghost') +
+    '<span class=chip>Drag to orbit</span></footer>'
+  );
+}
+function shopScreen() {
+  let c = profile.garage[garageIndex],
+    levels = c.levels;
+  let body =
+    '<div class=row><b>' + carName(garageIndex) + '</b><b class=lime>' + money(profile.cash) + '</b></div>';
+  body += partsList
+    .map(([name, cost, desc], i) => {
+      let price = cost * (1 + levels[i]);
+      return btn(
+        'upgrade' + i,
+        '<span>' +
+          name +
+          '  ' +
+          levels[i] +
+          '/3<small>' +
+          desc +
+          '</small></span><span class="' +
+          (price > profile.cash ? 'pink' : 'lime') +
+          '">' +
+          (levels[i] >= 3 ? 'MAX' : money(price)) +
+          '</span>',
+        'part',
+      );
+    })
+    .join('');
+  if (shopFrom === 'drive')
+    body += btn('repair', 'Repair ' + round(player.damage) + '% damage • Free', 'full');
+  return shell('Kai Works', body);
+}
+function raceScreen() {
+  let e = events[selected],
+    reason = lockReason(e);
+  let list = events
+    .map((a, i) => {
+      let l = lockReason(a),
+        done = profile.won.includes(i);
+      return (
+        (!i || events[i - 1].d !== a.d
+          ? '<div class=eyebrow>' +
+            cityNames[a.d] +
+            ' ' +
+            (profile.rep < thresholds[a.d] ? ' / ' + thresholds[a.d] + ' REP' : '') +
+            '</div>'
+          : '') +
+        btn(
+          'event' + i,
+          '<span>' +
+            (a.boss ? '♛ ' : '') +
+            a.name +
+            '<small>' +
+            a.type +
+            ' · ' +
+            (a.distance / 1000).toFixed(2) +
+            ' km' +
+            (a.boss ? ' • VS ' + a.boss : '') +
+            '</small></span><span class="numbers ' +
+            (done ? 'lime' : '') +
+            '">' +
+            (done ? '✓ WON' : l ? 'LOCKED' : money(a.prize)) +
+            '</span>',
+          (selected === i ? 'active ' : '') + (l ? 'locked' : ''),
+        )
+      );
+    })
+    .join('');
+  let best = profile.results[e.id],
+    desc = {
+      Circuit: 'Two laps. Brake before the corners and take every gate.',
+      Sprint: 'Follow the gates and beat the field to the finish.',
+      Drag: 'Manual launch. Shift up with E near the green band. Q shifts down.',
+      Drift: 'Hold Space while turning. Score ' + e.goal + ' points and finish.',
+      Highway: 'Race through traffic. Draft and make close passes to refill nitro.',
+    }[e.type];
+  if (e.laps === 1 && e.type === 'Circuit') desc = 'One lap. Brake early for tight alley corners.';
+  return (
+    '<section class="panel mapbox"><div class=cartography><canvas id=mapCanvas aria-label="Map of Port Luma"></canvas><div class=eyebrow>PORT LUMA　 /　 <span class=cyan>' +
+    profile.rep +
+    ' REP</span></div></div><div class=events><div class=row><h2>Race map</h2>' +
+    btn('back', 'Back', 'ghost') +
+    '</div><div id=eventlist class=eventlist>' +
+    list +
+    '</div><div class=brief><div class=row><h3>' +
+    e.name +
+    '</h3><span class="numbers lime">+' +
+    e.rep +
+    ' REP</span></div><p>' +
+    desc +
+    '</p><small class=cyan>' +
+    (reason ||
+      'First ' +
+        money(e.prize) +
+        (best ? '　Best ' + (e.type === 'Drift' ? best + ' pts' : timer(best)) : '')) +
+    '</small><div class=row>' +
+    btn('route', 'Set GPS', 'fill') +
+    btn('race', reason ? 'Locked' : 'Start race ↗', 'primary fill', reason ? 'disabled' : '') +
+    '</div></div></div></section>'
+  );
+}
+function preferences() {
+  return shell(
+    'Settings',
+    '<label class=row>Graphics<select id=quality>' +
+      selectOptions(qualities, profile.quality) +
+      '</select></label><label class=row>Weather<select id=weather>' +
+      selectOptions(weatherNames, profile.weather) +
+      '</select></label>' +
+      btn('audio', 'Sound　' + (profile.sound ? 'On' : 'Off'), 'full') +
+      btn('assist', 'Corner braking assist　' + (profile.assist === false ? 'Off' : 'On'), 'full') +
+      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets. Menu pauses.</p><small>' +
+      (storageOK ? 'Progress saved in this browser' : 'Local storage unavailable • session only') +
+      '</small>',
+  );
+}
+function pauseScreen() {
+  let body =
+    '<div class=nav>' +
+    primary('resume', 'Resume') +
+    (race
+      ? btn('restart', 'Restart event') + btn('abandon', 'Abandon event')
+      : police.heat
+        ? btn('surrender', 'Surrender • ' + money(min(police.heat * 800, profile.cash)))
+        : btn('map', 'Race map') + btn('shoproute', 'GPS • Kai Works') + btn('home', 'Return to garage')) +
+    btn('settings', 'Settings & controls') +
+    '</div>';
+  return shell('Paused', body, 'Esc');
+}
+function resultScreen() {
+  return shell(
+    summary.title,
+    '<span class=eyebrow>' +
+      summary.name +
+      '</span><p>' +
+      summary.detail +
+      '</p><div class=metrics><strong class=lime>+' +
+      money(summary.cash) +
+      '</strong><strong class=cyan>+' +
+      summary.rep +
+      ' REP</strong></div><p>' +
+      summary.note +
+      '</p><div class=nav>' +
+      primary('continue', 'Free roam') +
+      btn('restart', 'Race again') +
+      btn('home', 'Garage') +
+      '</div>',
+    'Close',
+  );
+}
+function refresh(keep = false) {
+  let old = $('eventlist')?.scrollTop || 0;
+  if (!keep) focusIndex = -1;
+  menu.className = state;
+  menu.innerHTML = {
+    home: homeScreen,
+    garage: () => garageScreen(),
+    tune: () => garageScreen(true),
+    map: raceScreen,
+    parts: shopScreen,
+    settings: preferences,
+    pause: pauseScreen,
+    results: resultScreen,
+  }[state]();
+  if (state === 'map') {
+    $('eventlist').scrollTop = old;
+    $('eventlist').querySelector('.active').scrollIntoView({ block: 'nearest' });
+    drawMap(false);
+  }
+  if (keep && focusIndex >= 0) focusMenu(focusIndex);
+}
+function openMenu(next) {
+  if (next === 'settings' || next === 'map')
+    menuFrom = state === 'pause' ? 'pause' : state === 'home' ? 'home' : 'drive';
+  if (next === 'parts') {
+    shopFrom = state;
+    if (state === 'drive') garageIndex = profile.car;
+  }
+  if (next === 'garage' && state === 'home') garageIndex = profile.car;
+  if (state === 'drive') cam.clearViewOffset();
+  $('toast').hidden = true;
+  hud.hidden = true;
+  keys = {};
+  state = next;
+  refresh();
+  soundStep();
+}
+function menuOff() {
+  $('toast').hidden = true;
+  menu.className = '';
+  menu.innerHTML = '';
+  hud.hidden = false;
+  cam.clearViewOffset();
+  frameNum = 0;
+  focusIndex = -1;
+  garageIndex = profile.car;
+}
+function backHome() {
+  clearRace();
+  resetPolice();
+  foot = null;
+  driver.visible = false;
+  explosion = 0;
+  garageIndex = profile.car;
+  particles.length = 0;
+  setVehicle(profile.car);
+  place(home);
+  player.damage = 0;
+  openMenu('home');
+}
+function resume() {
+  state = 'drive';
+  keys = {};
+  menuOff();
+  audioOn();
+}
+function goBack() {
+  switch (state) {
+    case 'drive':
+      openMenu('pause');
+      break;
+    case 'pause':
+      resume();
+      break;
+    case 'home':
+      break;
+    case 'garage':
+      backHome();
+      break;
+    case 'tune':
+      openMenu('garage');
+      break;
+    case 'settings':
+    case 'map':
+      menuFrom === 'drive' ? resume() : openMenu(menuFrom);
+      break;
+    case 'results':
+      action('continue');
+      break;
+    case 'parts':
+      shopFrom === 'drive' ? resume() : openMenu('garage');
+      break;
+  }
+}
+function changeCar(i) {
+  garageIndex = (i + roster.length) % roster.length;
+  setVehicle(garageIndex);
+  refresh(true);
+}
+function action(what) {
+  audioOn();
+  tone(690, 0.067);
+  if (what.startsWith('event')) {
+    selected = +what.slice(5);
+    refresh(true);
+    return;
+  }
+  if (what.startsWith('upgrade')) {
+    let i = +what.slice(7),
+      lv = profile.garage[garageIndex].levels,
+      cost = partsList[i][1] * (lv[i] + 1);
+    if (lv[i] >= 3) return toast('Already at maximum level');
+    if (cost > profile.cash) return toast('Need ' + money(cost - profile.cash) + ' more');
+    lv[i]++;
+    profile.cash -= cost;
+    save();
+    setVehicle(garageIndex);
+    refresh(true);
+    return;
+  }
+  switch (what) {
+    case 'drive':
+      enterCity();
+      break;
+    case 'garage':
+    case 'settings':
+    case 'tune':
+    case 'parts':
+    case 'map':
+      openMenu(what);
+      break;
+    case 'home':
+      backHome();
+      break;
+    case 'next':
+    case 'prev':
+      changeCar(garageIndex + (what === 'next' ? 1 : -1));
+      break;
+    case 'buy': {
+      let i = garageIndex,
+        r = roster[i];
+      if (profile.owned.includes(i)) return;
+      if (profile.rep < r[5] || profile.cash < r[4]) return toast('Earn more cash and reputation in races');
+      profile.cash -= r[4];
+      profile.owned.push(i);
+      save();
+      refresh();
+      toast('Added to your garage');
+      break;
+    }
+    case 'use':
+      if (profile.owned.includes(garageIndex)) {
+        profile.car = garageIndex;
+        save();
+        enterCity();
+      }
+      break;
+    case 'route':
+      if (menuFrom === 'home') enterCity();
+      else resume();
+      aimAt(events[selected].start);
+      toast('GPS • ' + events[selected].name);
+      break;
+    case 'shoproute':
+      resume();
+      aimAt(workshop);
+      toast('GPS • Kai Works');
+      break;
+    case 'repair':
+      player.damage = 0;
+      refresh();
+      toast('Repaired');
+      break;
+    case 'race':
+    case 'restart':
+      beginRace(events[selected]);
+      break;
+    case 'abandon':
+    case 'continue':
+      if (what === 'continue' && race.e.route === climbPath) place(along(climbPath, climbPath.length - 2));
+      clearRace();
+      player.v = 0;
+      player.boost = false;
+      player.drift = 0;
+      resume();
+      break;
+    case 'surrender':
+      resume();
+      arrest();
+      break;
+    case 'assist':
+      profile.assist = profile.assist === false;
+      save();
+      refresh(true);
+      break;
+    case 'audio':
+      profile.sound = !profile.sound;
+      save();
+      audioOn();
+      refresh(true);
+      break;
+    case 'resume':
+      resume();
+      break;
+    case 'back':
+      goBack();
+      break;
+  }
+}
+menu.addEventListener('click', (e) => {
+  let b = e.target.closest('[data-action]');
+  if (b) action(b.dataset.action);
+  if (e.target.id === 'mapCanvas') {
+    let { offsetX: x, offsetY: y } = e,
+      hit = mapHits
+        .filter((a) => hypot(x - a.x, y - a.y) < 16)
+        .sort((a, b) => hypot(x - a.x, y - a.y) - hypot(x - b.x, y - b.y))[0];
+    if (hit) {
+      selected = hit.id;
+      refresh();
+    }
+  }
+});
+function changeSetting(t) {
+  let c = profile.garage[garageIndex];
+  if (t.id === 'carSel') {
+    changeCar(+t.value);
+    return;
+  }
+  if (t.id === 'quality' || t.id === 'weather') {
+    profile[t.id] = +t.value;
+    save();
+    resize();
+    return;
+  }
+  if (t.id === 'customName') {
+    c.name = t.value.slice(0, 24);
+    save();
+    $('carTitle').textContent = c.name;
+    return;
+  }
+  if (t.id === 'engine') c.e = +t.value;
+  else if (t.id === 'shapeSel') c.shape = shapes[+t.value];
+  else if (t.id === 'rim' || t.id === 'spoiler') c[t.id] = +t.value;
+  else if (t.id === 'color' || t.id === 'glow') c[t.id] = t.value;
+  else return;
+  save();
+  setVehicle(garageIndex);
+  refresh(true);
+}
+menu.addEventListener('change', (e) => changeSetting(e.target));
+menu.addEventListener('input', (e) => {
+  if (e.target.id === 'customName') changeSetting(e.target);
+});
+hud.innerHTML = `<div class=mini id=topLeft></div><div id=status><div class=flex><button data-code="KeyM">Map</button><button data-code="Escape" aria-label="Pause">II</button></div><div class=mini id=heat></div></div>
+<div id=turn></div><canvas id=miniMap></canvas><div id=cue></div><div id=bonus></div><div id=count></div>
+<div id=gauge><div class=row><span id=speed></span><div><span id=gear></span><small>MPH</small></div></div><div id=rpm><i></i></div><div class=row style="margin-top:5px"><small id=revs></small><small class=cyan>N₂O</small></div><div id=nitro><i></i></div></div>
+<div id=touch><div><button data-hold=KeyA>◀</button><button data-hold=KeyD>▶</button><button data-code=KeyF>F</button></div><div><button data-hold=Space>Slide</button><button data-hold=ShiftLeft>N₂O</button><button data-hold=KeyS>−</button><button data-hold=KeyW>+</button></div></div>`;
+hud.addEventListener('click', (e) => {
+  if (e.target.dataset.code) press(e.target.dataset.code);
+});
+hud.querySelectorAll('[data-hold]').forEach((b) => {
+  b.onpointerdown = (e) => {
+    b.setPointerCapture(e.pointerId);
+    keys[b.dataset.hold] = 1;
+  };
+  b.onlostpointercapture = () => (keys[b.dataset.hold] = 0);
+});
+function drawMap(small) {
+  let el = $(small ? 'miniMap' : 'mapCanvas');
+  if (!el) return;
+  let ctx = el.getContext('2d'),
+    w = el.clientWidth,
+    h = el.clientHeight,
+    p = driverPos();
+  if (el.width !== w * 2 || el.height !== h * 2) {
+    el.width = w * 2;
+    el.height = h * 2;
+  }
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 1260, (h - 54) / 1980);
+  let cx = small ? p.x : 0,
+    cz = small ? p.z : -350;
+  const xy = (a) => [w * 0.5 + (a.x - cx) * scale, h * 0.5 + (a.z - cz) * scale];
+  if (small) {
+    ctx.fillStyle = '#080e20eb';
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  function line(points, color, width) {
+    ctx.beginPath();
+    for (let a of points) ctx.lineTo(...xy(a));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  function dot(p, r, color) {
+    ctx.beginPath();
+    ctx.arc(...xy(p), r, 0, TAU);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  for (let a of streets) {
+    if (small && abs(a.a.x - p.x) + abs(a.a.z - p.z) > 660) continue;
+    line(
+      [a.a, a.b],
+      ['#475877', '#875436', '#876946', '#565599', '#506a86'][a.id],
+      max(1.8, scale * a.width * 1.7),
+    );
+  }
+  if (!small) {
+    mapHits = [];
+    line(events[selected].route.points, '#d3ff44', 4);
+    if (h > 315)
+      for (let i = 0; i < 5; i++) {
+        let q = [
+          [-120, -105],
+          [-427, 372],
+          [363, -230],
+          [119, 621],
+          [-169, -1065],
+        ][i];
+        ctx.fillStyle = '#dae7ff';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText(cityNames[i].toUpperCase(), ...xy(point(...q)));
+      }
+  } else if (race) {
+    let q = race.e.route;
+    line(q.points, '#3ef5ed', 3);
+    dot(along(q, targetDistance()), 5, '#e1ff54');
+    for (let a of rivals) if (!a.done) dot(a, 3, '#ff6795');
+  } else if (gps) line([p, ...navPath], '#daff4c', 3);
+  if (!race || !small)
+    for (let e of events) {
+      let q = e.start;
+      dot(q, small ? 3 : 6, lockReason(e) ? '#80879d' : e.boss ? '#ff537d' : '#49fcff');
+      if (!small) {
+        let [x, y] = xy(q);
+        mapHits.push({ x, y, id: e.id });
+      }
+    }
+  if (!small) dot(events[selected].start, 8, '#e5ff3b');
+  dot(home, small ? 4 : 5, 'white');
+  dot(workshop, 4, '#71ff76');
+  for (let c of cops) dot(c, 4, clock % 1 > 0.5 ? '#ff4b69' : '#687eff');
+  if (foot) dot(player, 4, '#fff');
+  ctx.save();
+  ctx.translate(...xy(p));
+  ctx.rotate(p.yaw);
+  ctx.fillStyle = '#e1ff4c';
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(-7, 8);
+  ctx.lineTo(0, 5);
+  ctx.lineTo(7, 8);
+  ctx.closePath();
+  ctx.strokeStyle = '#070818';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
+function write(id, html) {
+  let el = $(id);
+  if (el._last !== html) {
+    el.innerHTML = html;
+    el._last = html;
+  }
+}
+function hudUpdate() {
+  let p = driverPos(),
+    e = race?.e,
+    hit = currentHint(),
+    u = gamepadActive;
+  let card = '<small class=cyan>' + cityNames[avenue(p.x, p.z)] + '</small>';
+  hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion);
+  if (race) {
+    card +=
+      '<b>' +
+      (e.type === 'Drift'
+        ? floor(race.score) + ' / ' + e.goal
+        : 'P' + race.place + ' / ' + (rivals.length + 1)) +
+      '</b><span class=numbers>' +
+      timer(race.lapTime) +
+      '  •  ' +
+      (e.laps > 1
+        ? 'LAP ' + race.lap + '/' + e.laps
+        : 'GATE ' + (race.cp + 1) + '/' + race.checkpoints.length) +
+      '</span>';
+  } else
+    card +=
+      '<b>' +
+      money(profile.cash) +
+      '</b><small>' +
+      profile.rep +
+      ' REP　/　' +
+      (foot ? 'ON FOOT' : 100 - round(player.damage) + '% HP') +
+      '</small>';
+  write('topLeft', card);
+  let policeText = 'HEAT ' + ('◆'.repeat(police.heat) + '◇'.repeat(5 - police.heat));
+  if (police.heat)
+    policeText +=
+      police.busted > 0
+        ? ' • CAUGHT IN ' + Math.ceil(3 - police.busted)
+        : police.escape > 0
+          ? ' • ESCAPE ' + Math.ceil(5 - police.escape)
+          : ' • ' + round(min(...cops.map((a) => dist(player, a)))) + ' M';
+  write('heat', policeText);
+  $('heat').classList.toggle('hot', !!police.heat);
+  let target = race ? along(e.route, targetDistance()) : gps ? navPath[0] || gps : null;
+  if (target) {
+    if (!race && navPath.length > 1 && dist(target, p) < 16) target = navPath[1];
+    let yaw = angleTo(p, target),
+      next = '';
+    let turn = approachingTurn();
+    if (turn && turn.left < max(93, p.v * 2.6)) {
+      next = turn.bend > 0 ? 'RIGHT • ' : 'LEFT • ';
+      yaw = p.yaw + turn.bend;
+      if (p.v > turn.limit - 0.8) next = '<span class=pink>BRAKE</span> • ' + next;
+    }
+    write(
+      'turn',
+      '<b style="transform:rotate(' +
+        delta(yaw - p.yaw) +
+        'rad)">↑</b>' +
+        next +
+        round(dist(p, target)) +
+        ' m',
+    );
+  } else write('turn', '');
+  let cue = '';
+  if (explosion) cue = 'Recovering…';
+  else if (e?.type === 'Drag')
+    cue =
+      '<button data-code=KeyQ>' +
+      (u ? 'LB' : 'Q') +
+      ' −</button>　' +
+      (player.rpm / stats.redline > 0.82 && player.gear < 6 ? 'SHIFT UP' : 'MANUAL') +
+      '　<button data-code=KeyE>' +
+      (u ? 'RB' : 'E') +
+      ' +</button>';
+  else if (race) cue = e.type === 'Drift' ? 'Slide with ' + (u ? 'X' : 'Space') + ' • Score ' + e.goal : '';
+  else if (police.heat) cue = police.escape > 0 ? 'Stay clear to escape' : 'Open a 95 m gap';
+  else if (hit)
+    cue = '<button data-code=Enter>' + (u ? 'B' : 'Enter') + '  /  ' + escapeHTML(hit.name) + '</button>';
+  else if (foot) cue = 'F • Return to car';
+  write('cue', cue);
+  write('count', race && race.t < 0.85 ? (race.t < 0 ? String(Math.ceil(-race.t)) : 'GO!') : '');
+  write('bonus', bonusTime > 0 ? bonusText : player.boost ? 'NITRO' : '');
+  write('speed', String(round(abs(p.v) * 2.237)).padStart(3, '0'));
+  write('gear', foot ? '—' : p.v < -0.1 ? 'R' : 'G' + player.gear);
+  write('revs', round(player.rpm) + ' RPM');
+  $('rpm').firstElementChild.style.marginLeft = clamp((player.rpm / stats.redline) * 100, 0, 100) + '%';
+  $('nitro').firstElementChild.style.width = (boostLeft / stats.nitro) * 100 + '%';
+  if (frameNum % 3 === 0) drawMap(true);
+}
+function press(code) {
+  if (code === 'Escape') {
+    goBack();
+    return;
+  }
+  if (state === 'home' && code === 'Enter') {
+    action('drive');
+    return;
+  }
+  if (state !== 'drive') return;
+  if (code === 'KeyM' && !race && !police.heat && !explosion) openMenu('map');
+  else if (code === 'KeyK' && !race && !police.heat && !explosion) {
+    aimAt(workshop);
+    toast('GPS • Kai Works');
+  } else if (code === 'Enter') interact();
+  else if (code === 'KeyF') exitCar();
+  else if (code === 'KeyR') resetPosition();
+  else if (code === 'KeyC') {
+    profile.camera = (profile.camera + 1) % 3;
+    save();
+  } else if (code === 'KeyE') shiftGear(1);
+  else if (code === 'KeyQ') shiftGear(-1);
+  else if (code === 'KeyH') {
+    tone(380, 0.48);
+    tone(495, 0.45);
+  }
+}
+window.addEventListener('keydown', (e) => {
+  if (
+    e.code !== 'Escape' &&
+    state !== 'drive' &&
+    ['SELECT', 'INPUT', 'BUTTON', 'A'].includes(e.target.tagName)
+  )
+    return;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(e.code))
+    e.preventDefault();
+  keys[e.code] = 1;
+  if (!e.repeat) press(e.code);
+});
+window.addEventListener('keyup', (e) => (keys[e.code] = 0));
+window.addEventListener('blur', () => {
+  keys = {};
+  if (state === 'drive') openMenu('pause');
+});
+window.addEventListener('resize', () => {
+  if (state === 'map') drawMap(false);
+});
+$('screen').onpointerdown = (e) => {
+  if (isShowroom()) {
+    dragging = e.clientX;
+    e.target.setPointerCapture(e.pointerId);
+  }
+};
+window.addEventListener('pointermove', (e) => {
+  if (dragging !== null) {
+    garageYaw -= (e.clientX - dragging) * 0.009;
+    dragging = e.clientX;
+  }
+});
+window.addEventListener('pointerup', () => (dragging = null));
+function menuItems() {
+  return [...menu.querySelectorAll('button:not(:disabled),select,input[type=color]')];
+}
+function focusMenu(i) {
+  let list = menuItems();
+  if (!list.length) return;
+  focusIndex = (i + list.length) % list.length;
+  list.forEach((a, j) => a.classList.toggle('focus', j === focusIndex));
+  list[focusIndex].scrollIntoView({ block: 'nearest' });
+}
+function controls() {
+  let g;
+  try {
+    g = Array.from(navigator.getGamepads()).find(Boolean);
+  } catch {}
+  gamepadActive = !!g;
+  pad = {};
+  if (g) {
+    let b = g.buttons.map((a) => a.value),
+      hit = (i) => b[i] > 0.46 && !(previousButtons[i] > 0.46);
+    let x = g.axes[0] || 0;
+    pad = {
+      turn: abs(x) < 0.125 ? 0 : (Math.sign(x) * (abs(x) - 0.125)) / 0.875,
+      gas: b[7] || 0,
+      brake: b[6] || 0,
+      drift: b[2] > 0.5,
+      boost: b[0] > 0.5,
+    };
+    if (state === 'drive') {
+      for (let [i, key] of [
+        [9, 'Escape'],
+        [1, 'Enter'],
+        [4, 'KeyQ'],
+        [5, 'KeyE'],
+        [3, 'KeyC'],
+        [12, 'KeyM'],
+        [13, 'KeyF'],
+        [14, 'KeyR'],
+        [10, 'KeyH'],
+      ])
+        if (hit(i)) {
+          press(key);
+          break;
+        }
+    } else {
+      let list = menuItems();
+      if (focusIndex < 0) focusMenu(state === 'map' ? list.indexOf(menu.querySelector('.active')) : 0);
+      if (hit(12) || hit(13)) focusMenu(focusIndex + (hit(12) ? -1 : 1));
+      let target = list[focusIndex],
+        dir = hit(14) ? -1 : hit(15) ? 1 : 0;
+      if (hit(1) || (hit(9) && state === 'pause')) goBack();
+      else if (hit(9) && state === 'home') action('drive');
+      else if (target && (hit(0) || dir)) {
+        if (target.tagName === 'SELECT') {
+          target.selectedIndex = (target.selectedIndex + (dir || 1) + target.length) % target.length;
+          changeSetting(target);
+        } else if (target.type === 'color') {
+          let colors = ['#1ce3fa', '#ff2767', '#c3ff34', '#fc8d29', '#8368ff', '#ffffff', '#000000'];
+          target.value = colors[(colors.indexOf(target.value) + (dir || 1) + colors.length) % colors.length];
+          changeSetting(target);
+        } else if (hit(0)) target.click();
+        else if (state === 'garage') changeCar(garageIndex + dir);
+      }
+    }
+    previousButtons = b;
+  } else previousButtons = [];
+  return {
+    turn: (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0) || pad.turn || 0,
+    gas: keys.ArrowUp || keys.KeyW || pad.gas || 0,
+    brake: keys.ArrowDown || keys.KeyS || pad.brake || 0,
+    drift: keys.Space || pad.drift,
+    boost: keys.ShiftLeft || keys.ShiftRight || pad.boost,
+  };
+}
+function showroomView() {
+  let portrait = W / H < 0.8,
+    shift = state === 'home' ? 0.178 : 0.205;
+  let angle = garageYaw + 0.12 * sin(clock * 0.31),
+    d = portrait ? max(8.9, (4.18 * H) / W) : 6.52;
+  cam.position.set(home.x + sin(angle) * d, 1.52, home.z + cos(angle) * d);
+  cam.fov = portrait ? 63 : clamp(61 / (W / H) ** 0.52, 32, 67);
+  cam.setViewOffset(
+    W,
+    H,
+    portrait ? 0 : -shift * W,
+    portrait ? (state === 'home' ? 0.076 : 0.24) * H : -0.012 * H,
+    W,
+    H,
+  );
+  lookPoint.set(home.x, 0.74, home.z);
+  headlight.visible = false;
+  car.visible = true;
+  if ($('padNote'))
+    $('padNote').textContent = gamepadActive
+      ? 'Controller ready　 /　 A to select'
+      : 'Drag to orbit　 /　 Enter to drive';
+}
+function loop(t) {
+  let dt = min(0.09, (t - previousTime) / 1000 || 0.016);
+  previousTime = t;
+  clock += dt;
+  let input = controls();
+  if (state === 'drive') {
+    for (let remaining = dt; remaining > 0.000001 && state === 'drive'; ) {
+      let step = min(remaining, 1 / 90);
+      worldTime += step;
+      simulate(step, input);
+      remaining -= step;
+    }
+    if (state === 'drive') {
+      pose(car, player, dt);
+      updateView(dt);
+      hudUpdate();
+    }
+  } else if (isShowroom()) {
+    worldTime += dt;
+    showroomView();
+  }
+  if (state === 'drive' || isShowroom() || initial) {
+    cam.lookAt(lookPoint);
+    animateCity(dt);
+    effects(dt);
+    render(car, state === 'drive' ? (player.boost ? 0.89 : clamp((player.v - 43) / 138, 0, 0.35)) : 0);
+  }
+  soundStep();
+  if (initial) {
+    $('loading').hidden = true;
+    initial = false;
+  }
+  requestAnimationFrame(loop);
+}
+setVehicle(profile.car);
+place(home);
+refresh();
+requestAnimationFrame(loop);

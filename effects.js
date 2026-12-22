@@ -1,0 +1,331 @@
+'use strict';
+const fxCubes = new T.InstancedMesh(cubeGeo, unlit, 220);
+const mistMat = new T.MeshBasicMaterial({
+  map: softDot,
+  transparent: true,
+  opacity: 0.48,
+  depthWrite: false,
+});
+const mist = new T.InstancedMesh(planeGeo, mistMat, 220);
+const fxMatrix = new T.Matrix4();
+for (let m of [fxCubes, mist]) {
+  scene.add(m);
+  m.layers.set(1);
+  m.frustumCulled = false;
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+}
+function puff(x, y, z, color, r, life, kind = 'smoke', dx = 0, dy = 0, dz = 0) {
+  if (particles.length >= 210) particles.shift();
+  particles.push({ x, y, z, color, r, life, max: life, kind, dx, dy, dz });
+}
+function rupture(a, fire = false) {
+  for (let i = 0; i < (fire ? 64 : 17); i++) {
+    let c = fire && i % 2 ? 'flame' : i % 5 ? 'spark' : 'part',
+      side = (Math.random() - 0.5) * 17;
+    puff(
+      a.x,
+      a.y + 0.65,
+      a.z,
+      c === 'flame'
+        ? pick([0xff4200, 0xffb600, 0xfff88f])
+        : c === 'spark'
+          ? 0xffba3d
+          : pick([0x171421, 0x7b88a3, 0xff6c27]),
+      c === 'flame' ? 2.3 : c === 'spark' ? 0.085 : 0.44,
+      Math.random() * 0.79 + 0.45,
+      c,
+      side,
+      Math.random() * 9,
+      (Math.random() - 0.5) * 16,
+    );
+  }
+}
+function impact(speed, other, wall = false) {
+  if (hitWait > 0 || explosion || speed < 4) return;
+  let harm = min(70, max(1, (speed - 3) * (wall ? 0.77 : 1.21) * stats.armor));
+  shake = min(0.75, speed * 0.016);
+  hitWait = 0.61;
+  player.damage = min(100, player.damage + harm);
+  if (other) {
+    other.damage = min(100, (other.damage || 0) + harm * 1.65);
+    if (other.damage >= 100 && other.path) {
+      other.destroyed = 3;
+      other.v = 0;
+      rupture(other, true);
+    }
+  }
+  rupture(player, player.damage >= 100);
+  noise(player.damage >= 100 ? 1.38 : 0.29, 0.39);
+  if (player.damage >= 100) {
+    explosion = 2.4;
+    player.v = 0;
+    player.boost = false;
+    clearRace();
+    resetPolice();
+    toast('Wrecked • Recovery truck dispatched', 2.4);
+  }
+}
+const rainPos = new Float32Array(6 * 2700),
+  rainGeo = new T.BufferGeometry();
+rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3).setUsage(T.DynamicDrawUsage));
+const rain = new T.LineSegments(
+  rainGeo,
+  new T.LineBasicMaterial({ color: 0x9cc7fe, transparent: true, opacity: 0.33, depthWrite: false }),
+);
+scene.add(rain);
+rain.layers.set(1);
+rain.frustumCulled = false;
+const rainSeeds = Array.from({ length: 2700 }, () => [rand() * 50, rand() * 20, rand() * 50]);
+function renderWeather() {
+  let amount = profile.weather === 2 ? 2600 : profile.weather === 1 ? 670 : 0;
+  if (abs(cam.position.x + 560) < 15 && abs(cam.position.z) > 52 && abs(cam.position.z) < 367) amount = 0;
+  rain.visible = !!amount;
+  if (!amount) return;
+  if (!profile.quality) amount *= 0.5;
+  let wind = profile.weather === 2 ? 0.17 : 0.03,
+    len = profile.weather === 2 ? 1.1 : 0.47;
+  for (let i = 0; i < amount; i++) {
+    let [u, v, w] = rainSeeds[i],
+      x = ((((u + worldTime * 3 - cam.position.x) % 50) + 50) % 50) - 25 + cam.position.x,
+      y = ((((v - worldTime * 22) % 20) + 20) % 20) - 6 + cam.position.y,
+      z = ((((w - cam.position.z) % 50) + 50) % 50) - 25 + cam.position.z;
+    rainPos.set([x, y, z, x - wind, y + len, z], i * 6);
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+  rainGeo.setDrawRange(0, amount * 2);
+}
+let particleTimer = 0;
+function effects(dt) {
+  fireworks.visible = profile.weather < 2;
+  fireworks.material.uniforms.t.value = worldTime;
+  let p = player;
+  particleTimer += dt;
+  if (particleTimer > 0.027) {
+    particleTimer = 0;
+    if (!foot && !isShowroom()) {
+      for (let side of [-1, 1]) {
+        let x = p.x - 1.68 * sin(p.yaw) + side * 0.81 * cos(p.yaw),
+          z = p.z + 1.68 * cos(p.yaw) + side * 0.81 * sin(p.yaw);
+        if (abs(p.drift) > 0.14 && p.v > 7)
+          puff(x, p.y + 0.35, z, 0xb1c7f5, 1.32, 0.97, 'smoke', side * 0.8, 1.2, 0);
+        if (p.v > 22 && Math.random() < 0.36 + 0.16 * profile.weather)
+          puff(x, p.y + 0.13, z, 0x89a2d2, 0.62, 0.42, 'smoke', 0, 0.57, 0);
+        if (p.v > 30)
+          puff(x, p.y + 0.52, z, p.boost ? 0x49eaff : 0xe81744, 0.18, p.boost ? 0.24 : 0.12, 'trail');
+        if (p.boost) puff(x, p.y + 0.19, z, 0x497cff, 0.64, 0.165, 'flame');
+      }
+      if (p.damage > 53 || explosion)
+        puff(p.x, p.y + 1.1, p.z, explosion ? 0x242434 : 0x9497af, 1.64, 1.52, 'smoke', 0.48, 2.4, 0);
+    }
+    for (let a of smokestacks)
+      if (dist(p, a) < 100)
+        puff(a.x, a.y, a.z, 0xdad1cd, 2, 2.4, 'smoke', Math.random(), 2, Math.random() * 0.7);
+  }
+  fxCubes.count = 0;
+  mist.count = 0;
+  for (let i = particles.length - 1; i >= 0; i--) {
+    let a = particles[i];
+    a.life -= dt;
+    if (a.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    a.x += a.dx * dt;
+    a.y += a.dy * dt;
+    a.z += a.dz * dt;
+    let mixLife = a.life / a.max;
+    if (a.kind === 'part' || a.kind === 'spark') {
+      a.dy -= dt * 16;
+      let r = a.r * mixLife;
+      stampObject(fxCubes, a.x, a.y, a.z, r, r * 0.51, r * 2.3, a.color, a.life * 10);
+    } else {
+      let size = a.kind === 'smoke' ? a.r * (2.25 - 1.6 * mixLife) : a.r * mixLife;
+      fxMatrix
+        .makeRotationFromQuaternion(cam.quaternion)
+        .scale(dummy.scale.set(size, size, 1))
+        .setPosition(a.x, a.y, a.z);
+      let i = mist.count++;
+      mist.setMatrixAt(i, fxMatrix);
+      mist.setColorAt(i, tempColor.set(a.color).multiplyScalar(a.kind === 'smoke' ? mixLife : 2.6));
+    }
+  }
+  for (let m of [fxCubes, mist]) {
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+  }
+  renderWeather();
+}
+let audioCtx, motorGain, sirenGain, engineTone, sirenTone, windGain, windNode;
+function randomNoise(t) {
+  let buf = audioCtx.createBuffer(1, round(t * audioCtx.sampleRate), audioCtx.sampleRate),
+    d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  let source = audioCtx.createBufferSource();
+  source.buffer = buf;
+  return source;
+}
+function audioOn() {
+  if (!profile.sound) return;
+  try {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+      function gain() {
+        let g = audioCtx.createGain();
+        g.gain.value = 0;
+        g.connect(audioCtx.destination);
+        return g;
+      }
+      motorGain = gain();
+      sirenGain = gain();
+      windGain = gain();
+      engineTone = audioCtx.createOscillator();
+      engineTone.type = 'sawtooth';
+      let filter = audioCtx.createBiquadFilter();
+      filter.frequency.value = 420;
+      engineTone.connect(filter);
+      filter.connect(motorGain);
+      engineTone.start();
+      sirenTone = audioCtx.createOscillator();
+      sirenTone.connect(sirenGain);
+      sirenTone.start();
+      windNode = randomNoise(2);
+      windNode.loop = true;
+      let low = audioCtx.createBiquadFilter();
+      low.frequency.value = 830;
+      windNode.connect(low);
+      low.connect(windGain);
+      windNode.start();
+    }
+    audioCtx.resume();
+  } catch {
+    audioCtx = null;
+  }
+}
+function noise(time, volume) {
+  if (!audioCtx || !profile.sound) return;
+  let n = randomNoise(time),
+    g = audioCtx.createGain(),
+    t = audioCtx.currentTime;
+  n.connect(g);
+  g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(volume, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + time);
+  n.start();
+}
+function tone(hz, duration) {
+  if (!audioCtx || !profile.sound) return;
+  let o = audioCtx.createOscillator(),
+    g = audioCtx.createGain(),
+    t = audioCtx.currentTime;
+  o.frequency.value = hz;
+  o.type = 'triangle';
+  o.connect(g);
+  g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.095, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  o.start();
+  o.stop(t + duration);
+}
+function soundStep() {
+  if (!audioCtx) return;
+  let active = profile.sound && state === 'drive' && !explosion,
+    t = audioCtx.currentTime;
+  function set(p, a) {
+    p.setTargetAtTime(a, t, 0.055);
+  }
+  set(motorGain.gain, active && !foot ? 0.025 + player.rpm * 0.000003 : 0);
+  set(engineTone.frequency, 36 + (player.rpm * stats.cyl) / 240);
+  set(
+    windGain.gain,
+    active ? 0.00053 * abs(player.v) + abs(player.drift) * 0.19 + [0, 0.014, 0.044, 0][profile.weather] : 0,
+  );
+  set(sirenGain.gain, active && police.heat ? 0.021 : 0);
+  set(sirenTone.frequency, 840 + sin(clock * 6) * 310);
+}
+function simulate(dt, input) {
+  shake = max(0, shake - dt * 1.9);
+  bonusTime = max(0, bonusTime - dt);
+  hitWait = max(0, hitWait - dt);
+  if (explosion) {
+    explosion = max(0, explosion - dt);
+    if (!explosion) {
+      player.damage = 0;
+      aimAt(null);
+      boostLeft = stats.nitro;
+      place(workshop);
+      toast('Kai Works • Free repair');
+    }
+    return;
+  }
+  if (race) {
+    let old = race.t;
+    race.t += dt;
+    if (old < 0 && Math.ceil(old) !== Math.ceil(race.t)) tone(race.t >= 0 ? 960 : 520, 0.32);
+    if (race.t < 0) return;
+  }
+  if (foot) walkStep(dt, input);
+  else driveStep(dt, input);
+  if (explosion) return;
+  simulateTraffic(dt);
+  if (explosion) return;
+  if (race) {
+    for (let r of rivals) {
+      vehicleContact(r, dt);
+      if (explosion) return;
+    }
+    advanceRace(dt);
+  } else pursuit(dt);
+  navWait -= dt;
+  if (gps && navWait <= 0) {
+    navPath = routeTo(driverPos(), gps);
+    navWait = 0.82;
+    if (dist(driverPos(), gps) < 12) aimAt(null);
+  }
+}
+
+// Timed harbor fireworks. Their flight and fade are animated on the GPU.
+const fireworks = (() => {
+  const geo = new T.BufferGeometry(),
+    positions = [],
+    flight = [],
+    hues = [];
+  const random = seedRand(209),
+    tints = [0xfd3676, 0x42eeff, 0xffbe3b, 0xba6fff];
+  for (let n = 0; n < 8; n++) {
+    const x = n % 2 ? -240 + random() * 400 : 450,
+      z = n % 2 ? -438 : random() * 680 - 340,
+      y = 110 + random() * 90;
+    const tint = new T.Color(tints[n % 4]);
+    for (let j = 0; j < 91; j++) {
+      let a = random() * TAU,
+        b = random() * 2 - 1,
+        r = sqrt(1 - b * b),
+        speed = 23 + random() * 21;
+      positions.push(x, y, z);
+      flight.push(r * cos(a) * speed, b * speed, r * sin(a) * speed, n * 1.33 + random() * 0.13);
+      hues.push(tint.r, tint.g, tint.b);
+    }
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('flight', new T.Float32BufferAttribute(flight, 4));
+  geo.setAttribute('tint', new T.Float32BufferAttribute(hues, 3));
+  let mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { t: { value: 0 } },
+    vertexShader: `attribute vec4 flight;attribute vec3 tint;varying vec3 hue;uniform float t;
+ void main(){
+  float age=mod(t+flight.w,10.64);float life=1.-smoothstep(.62,1.98,age);
+  hue=tint*life;
+  vec3 p=position+flight.xyz*(1.-exp(-age*1.45))-vec3(0.,age*age*6.,0.);
+  vec4 eye=modelViewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*eye;gl_PointSize=clamp(2140./max(1.,-eye.z),1.,9.);
+ }`,
+    fragmentShader: `varying vec3 hue;void main(){gl_FragColor=vec4(hue*(1.-smoothstep(.13,.5,length(gl_PointCoord-.5))),1.);}`,
+  });
+  const show = new T.Points(geo, mat);
+  show.frustumCulled = false;
+  scene.add(show);
+  return show;
+})();

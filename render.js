@@ -1,0 +1,241 @@
+'use strict';
+const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
+$('screen').appendChild(renderer.domElement);
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(63, 1, 0.115, 1550),
+  mirrorCam = cam.clone(),
+  lookPoint = new V();
+cam.layers.enable(1);
+scene.background = new T.Color('#0a1031');
+scene.fog = new T.FogExp2(0x212154, 0.00265);
+scene.add(new T.HemisphereLight(0xc2caff, 0x715393, 1.42));
+let keyLight = new T.DirectionalLight(0xbedfff, 2.15);
+keyLight.position.set(-90, 170, 70);
+scene.add(keyLight);
+let edgeLight = new T.DirectionalLight(0xff46b8, 1.35);
+edgeLight.position.set(20, 18, -40);
+scene.add(edgeLight);
+const headlight = new T.SpotLight(0xbceaff, 380, 45, 0.62, 0.68, 1.36);
+scene.add(headlight, headlight.target);
+function canvasMap(w, h, fn) {
+  let canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  fn(canvas.getContext('2d'), w, h);
+  let t = new T.CanvasTexture(canvas);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+const softDot = canvasMap(64, 64, (g) => {
+  let r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, '#fff');
+  r.addColorStop(0.28, '#ffffff66');
+  r.addColorStop(1, '#ffffff00');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+});
+const cubeGeo = new T.BoxGeometry(),
+  planeGeo = new T.PlaneGeometry(),
+  cache = new Map();
+function material(color, lit = true) {
+  if (typeof color === 'object') return color;
+  let key = String(color) + lit;
+  if (!cache.has(key))
+    cache.set(
+      key,
+      lit
+        ? new T.MeshPhongMaterial({ color, shininess: 40, specular: 0x263554 })
+        : new T.MeshBasicMaterial({ color }),
+    );
+  return cache.get(key);
+}
+function mesh(parent, geo, mat, x = 0, y = 0, z = 0) {
+  let obj = new T.Mesh(geo, mat);
+  obj.position.set(x, y, z);
+  parent.add(obj);
+  return obj;
+}
+function box(parent, x, y, z, w, h, l, color, lit = true) {
+  let obj = mesh(parent, cubeGeo, material(color, lit), x, y, z);
+  obj.scale.set(w, h, l);
+  return obj;
+}
+function lamp(parent, x, y, z, color, size, opacity = 0.55) {
+  let key = 'lamp' + color + opacity;
+  if (!cache.has(key))
+    cache.set(
+      key,
+      new T.SpriteMaterial({
+        map: softDot,
+        color,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        transparent: true,
+        opacity,
+      }),
+    );
+  let o = new T.Sprite(cache.get(key));
+  o.scale.set(size, size, 1);
+  o.position.set(x, y, z);
+  parent.add(o);
+  return o;
+}
+// A procedural sky and moon, drawn at infinity behind the city.
+const skyDome = mesh(
+  scene,
+  new T.SphereGeometry(1100, 32, 24),
+  new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    uniforms: { haze: { value: 0 } },
+    vertexShader:
+      'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 dir; uniform float haze;void main(){
+ vec3 d=normalize(dir);float h=smoothstep(-.08,.53,d.y);
+ vec3 col=mix(vec3(.085,.039,.235),vec3(.0008,.002,.023),h);
+ float m=distance(d,normalize(vec3(-.08,.255,-1.)));
+ col+=vec3(.12,.46,1.)*(1.-smoothstep(.054,.056,m))+vec3(.03,.12,.5)*exp(-m*10.);
+ vec2 grid=floor(d.xy*400.);float st=fract(sin(dot(grid,vec2(53.1,87.3)))*3542.);
+ col+=vec3(.5,.68,.97)*step(.998,st)*h;
+ gl_FragColor=vec4(mix(col,vec3(.14,.15,.24),haze),1.);}`,
+  }),
+);
+skyDome.renderOrder = -50;
+let mainRT = new T.WebGLRenderTarget(8, 8),
+  reflectRT = new T.WebGLRenderTarget(8, 8),
+  bloomRT = new T.WebGLRenderTarget(8, 8, { depthBuffer: false });
+const wet = new T.ShaderMaterial({
+  uniforms: {
+    reflection: { value: reflectRT.texture },
+    time: { value: 0 },
+    wetness: { value: 0.58 },
+    useMirror: { value: 1 },
+    fogColor: { value: scene.fog.color },
+    density: { value: 0.003 },
+    size: { value: new T.Vector2() },
+    car: { value: new V() },
+    forward: { value: new T.Vector2() },
+  },
+  side: T.DoubleSide,
+  vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
+  fragmentShader: `
+ varying vec3 wp; uniform sampler2D reflection; uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
+ void main(){
+ vec2 uv=gl_FragCoord.xy/size;uv.y=1.-uv.y;
+ float d=distance(wp,cameraPosition);
+ float grain=hash(floor(wp.xz*19.));
+ float ripple=sin(wp.x*2.7+wp.z*1.87)*sin(wp.z*13.12+time*.4);
+ vec2 e=vec2((grain-.5)*.006,ripple*.007+(grain-.5)*.04);
+ vec3 mirror=texture2D(reflection,uv+e).rgb*.48+texture2D(reflection,uv-e*.7).rgb*.32+texture2D(reflection,uv+e*1.7).rgb*.2;
+ float puddle=.68+.25*sin(wp.x*1.72+sin(wp.z*1.3))+.05*ripple;
+ vec3 road=vec3(.013,.017,.036)*(.7+grain*.65);
+ float fresnel=clamp(1.-abs(cameraPosition.y-wp.y)/max(.1,d),.0,1.);
+ road+=mirror*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
+ road+=vec3(.006,.012,.034)*pow(abs(sin(wp.x*.54+wp.z*.14)),8.);
+ vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
+ road+=vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
+ road+=vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));
+ gl_FragColor=vec4(mix(road,fogColor,1.-exp(-density*d*density*d)),1.);
+ }`,
+});
+const postScene = new T.Scene(),
+  ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+const vertex = 'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy*2.,0.,1.);}';
+const glowPass = new T.ShaderMaterial({
+  uniforms: { source: { value: mainRT.texture }, px: { value: new T.Vector2() } },
+  vertexShader: vertex,
+  fragmentShader: `
+ varying vec2 tex;uniform sampler2D source;uniform vec2 px;
+ void main(){vec3 sum=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+ vec3 c=texture2D(source,tex+px*vec2(float(i),float(j))).rgb;sum+=c*smoothstep(.42,.99,max(max(c.r,c.g),c.b));}
+ gl_FragColor=vec4(sum/9.,1.);}`,
+});
+const finishPass = new T.ShaderMaterial({
+  uniforms: {
+    source: { value: mainRT.texture },
+    glow: { value: bloomRT.texture },
+    px: { value: new T.Vector2() },
+    strength: { value: 1 },
+    velocity: { value: 0 },
+  },
+  vertexShader: vertex,
+  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow; uniform vec2 px; uniform float strength,velocity;
+ void main(){vec2 off=tex-.5;float edge=length(off);
+ vec3 c=texture2D(source,tex).rgb;
+ if(velocity>.005){for(int i=1;i<6;i++)c+=texture2D(source,tex-off*edge*velocity*float(i)*.027).rgb;c/=6.;}
+ vec3 b=texture2D(glow,tex).rgb*.1;
+ for(int j=0;j<12;j++){float a=float(j)*2.4;vec2 e=vec2(cos(a),sin(a))*px;
+ b+=texture2D(glow,tex+e*(1.+float(j)*.44)).rgb*.076;}
+ c+=strength*b*.71;
+ c*=1.06-smoothstep(.26,.75,edge)*.4;
+ gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(.475)),1.);}`,
+});
+const quad = mesh(postScene, planeGeo, finishPass);
+quad.frustumCulled = false;
+let W,
+  H,
+  frameNum = 0;
+function resize() {
+  W = innerWidth;
+  H = innerHeight;
+  let q = profile.quality,
+    ratio = min(devicePixelRatio, [0.72, 1, 1.5][q], Math.sqrt([700000, 1600000, 2900000][q] / (W * H)));
+  let w = round(W * ratio),
+    h = round(H * ratio);
+  renderer.setSize(w, h, false);
+  mainRT.setSize(w, h);
+  reflectRT.setSize(round(w * 0.5), round(h * 0.5));
+  bloomRT.setSize(round(w * 0.25), round(h * 0.25));
+  wet.uniforms.size.value.set(w, h);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+  glowPass.uniforms.px.value.set(1.6 / w, 1.6 / h);
+  finishPass.uniforms.px.value.set(4 / w, 4 / h);
+  frameNum = 0;
+}
+window.addEventListener('resize', resize);
+resize();
+function render(viewCar, blur = 0) {
+  const w = profile.weather,
+    q = profile.quality;
+  let elevated = clamp(viewCar.position.y / 110, 0, 1);
+  scene.fog.density = [0.0023, 0.0032, 0.0044, 0.009][w] * (1 - elevated * 0.66);
+  let cutoff = [218, 344, 495][q] + 1100 * elevated;
+  for (let m of blocks) {
+    let sphere = m.boundingSphere;
+    m.visible = cam.position.distanceTo(sphere.center) - sphere.radius < cutoff;
+  }
+  for (let o of ads3D) o.visible = cam.position.distanceToSquared(o.position) < [7400, 15900, 30300][q];
+  scene.fog.color.set(w === 3 ? 0x5d617c : 0x262457);
+  skyDome.material.uniforms.haze.value = [0, 0.08, 0.3, 0.73][w];
+  const u = wet.uniforms;
+  u.wetness.value = [0.57, 0.72, 0.9, 0.61][w];
+  u.time.value = worldTime;
+  u.density.value = scene.fog.density;
+  u.car.value.copy(viewCar.position);
+  u.forward.value.set(-sin(viewCar.rotation.y), -cos(viewCar.rotation.y));
+  cam.lookAt(lookPoint);
+  skyDome.position.copy(cam.position);
+  let mirrored = cam.position.y < 16;
+  u.useMirror.value = mirrored ? 1 : 0;
+  if (mirrored && frameNum % [4, 2, 1][q] === 0) {
+    mirrorCam.copy(cam);
+    mirrorCam.layers.set(0);
+    mirrorCam.position.y *= -1;
+    mirrorCam.lookAt(lookPoint.x, -lookPoint.y, lookPoint.z);
+    renderer.setRenderTarget(reflectRT);
+    renderer.render(scene, mirrorCam);
+  }
+  renderer.setRenderTarget(mainRT);
+  renderer.render(scene, cam);
+  quad.material = glowPass;
+  renderer.setRenderTarget(bloomRT);
+  renderer.render(postScene, ortho);
+  quad.material = finishPass;
+  finishPass.uniforms.velocity.value = blur;
+  finishPass.uniforms.strength.value = q === 0 ? 0.55 : 1;
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, ortho);
+  frameNum++;
+}

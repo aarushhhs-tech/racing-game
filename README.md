@@ -1,54 +1,56 @@
-# Apex Shift • Midnight
+# Apex Shift • Afterglow
 
-[Play in your browser](https://aarushhhs-tech.github.io/racing-game/)
+[Play in your browser](https://aarushhhs-tech.github.io/racing-game/) · [Open the previous Midnight edition](https://aarushhhs-tech.github.io/racing-game/classic.html)
 
-Pick the free **Toyota Supra**, choose **Meridian · Open world**, and hit **Enter city**. The cyan start zone is right in front of you. Press E to race or drive straight one block north to the green marker for **Kai Works**.
-
-## Night streets
-
-The city's 81 intersections run staggered traffic lights. Watch the overhead signals, the sidewalk countdowns, and brake lights in the outer lanes. Both directions stop for the pedestrian crossing phase. Taxis and vans share the roads. Civilian traffic yields to approaching races when it has room to stop. The lights guide the player without forcing a stop.
-
-Look for the elevated train above the avenue at Kai Works and the illuminated festival gates at each race start. Press H or click the left stick to honk.
+Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **Race map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. This is a single-player game against AI rivals.
 
 ## Street career
 
-Start with $3,500. Each finish pays according to position. A win pays $12,500 on Neon Mile, $16,500 on Harbor Rush, or $21,000 on Skyline Run. Classic circuits pay $6,000 per lap for first place. Pause and choose Garage to spend winnings. Preview a locked car, choose Buy, then enter the city. Custom builds remain free.
+A new driver starts with $3,500, a Kairo S1 and a custom build. All five districts are open to explore. Reputation opens their race series, and a local win unlocks the district boss. Finish a race to earn cash and reputation. Wins pay the full prize.
 
-| Car | Unlock price |
-|---|---:|
-| BMW M3 Competition | $20,000 |
-| BMW M4 CSL | $33,500 |
-| Mercedes-AMG GT | $44,000 |
-| Porsche 911 GT3 | $52,000 |
-| Porsche 911 Turbo S | $65,000 |
-| Ferrari 488 GTB | $74,000 |
-| Ferrari 812 Superfast | $96,000 |
+| District | REP | Events | Boss |
+| --- | ---: | --- | --- |
+| Prism Core | 0 | Prism Grand Prix, Laser Line | Vex in After Hours |
+| Ember Lane | 100 | Lantern Dash, Paper Tigers | Aya in Needle Eye |
+| Breakwater | 220 | Freight Train, Crane Chase | Kestrel in Deep Water |
+| Halo Express | 360 | Halo Rush | Flux in Overdrive |
+| Cloudrise | 520 | Cloud Nine | Sol in The Last Light |
 
-All vehicles are stylized low-poly interpretations. Prices, powertrains and performance are fictional gameplay values.
+- Follow the cyan arrows through the green gates in circuits and sprints. Orange arrows mark tight turns. You can disable corner braking assist in Settings.
+- In a drag race, accelerate when GO appears and shift up when the tachometer reaches the lime band. Perfect upshifts put nitro back in the tank.
+- In a drift challenge, hold the handbrake as you steer into a corner, then release it to straighten out. Reach the target and finish the route.
+- On the expressway, weave through civilian traffic. Drafting, near misses and drifting refill nitro.
+- Speeding and crashes in free roam attract patrols. Stay more than 95 meters ahead for five seconds to get away and earn cash. Get boxed in at low speed for three seconds and you pay a fine.
 
-## Kai Works
+## Build your car
 
-Press K for directions. At the green marker, press E or use the shop button. Each part has three levels. A turbo kit adds power, sport tires improve grip, brake kits increase braking force, and reinforcement reduces crash damage. Repairs are free. You can shop on foot if your car is nearby.
+The garage has 15 fictional models and a custom slot with eight body styles. Change the engine, paint, wheels, spoiler and underglow under **Customize**. Select black underglow to switch it off. **Upgrade** opens Kai Works, also accessible in the city. Each car has three levels of engine, turbo, tires, nitro, brakes and armor. At zero health your car explodes and you get a free tow and repair. Wrecking ends a race.
 
-At zero health the car explodes. A city wreck ends the current race and returns the repaired car to the shop. In classic circuits you recover on track. Cash, purchases, upgrades and best times save to this browser on this site. Clearing site data resets progress.
+Your browser saves progress on this site. On first launch, Afterglow copies Midnight cash, owned slots, parts and the selected build's engine and paint where available. Each old win is worth 100 REP. The new roster uses original cars in the matching slots. The two editions keep separate saves after import. Clearing site data removes local progress.
 
 ## Controls
 
-| Action | Keyboard | Xbox / PlayStation |
-|---|---|---|
-| Menu navigation | Tab and arrows | D-pad |
-| Select or buy | Enter on button | A / Cross |
-| Start or pause | Enter from garage or Esc | Menu / Options |
-| Steer or turn while walking | A, D | Left stick |
-| Accelerate or move forward | W | RT / R2 |
-| Brake, reverse or walk backward | S | LT / L2 |
-| Drift | Space | X / Square |
-| Boost or sprint | Shift | A / Cross |
-| Camera | C | Y / Triangle |
-| Race or open shop | E | B / Circle |
-| Shop directions | K | D-pad up |
-| Exit stopped car or re-enter nearby | F | D-pad down |
-| Cycle race destination or abandon race | M | RB / R1 |
-| Return to car, reset road position or reset to checkpoint (+2 s) | R | LB / L1 |
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Steer | A / D or left / right | Left stick |
+| Accelerate / brake and reverse | W / S or up / down | RT / LT |
+| Handbrake | Space | X |
+| Nitro or sprint on foot | Shift | A |
+| Shift down / up in a drag | Q / E | LB / RB |
+| Camera | C | Y |
+| Interact at a marker | Enter | B |
+| Race map | M | D-pad up |
+| Route to Kai Works | K | Pause menu |
+| Exit stopped car or get back in | F | D-pad down |
+| Reset car or return on foot | R | D-pad left |
+| Horn | H | Click left stick |
+| Pause | Esc | Menu |
+| Navigate menus | Tab, Enter and Esc | D-pad, A and B |
 
-Walking is available in free roam. Press a controller button to wake it. Gamepads use the browser's standard mapping. To play offline, open index.html or serve the folder on localhost with python -m http.server.
+Press a button after connecting a controller to activate it in the browser. Race resets cost two seconds. Settings include three graphics levels, sound, corner assist and four weather presets. Try Low on integrated graphics. High refreshes the wet-road reflection every frame.
+
+## Run locally
+
+Open index.html in a WebGL-capable browser or serve the folder with `python -m http.server 8000` and open [localhost](http://localhost:8000/). No build step or external asset downloads are required. Three.js is included under the [MIT license](THREE-LICENSE.txt). The car geometry, city, textures, post-processing and sounds are generated in code.
+
+Run `node tests/smoke.cjs` from the project root for a headless simulation of all 13 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. Rendering and gamepad hardware require separate browser checks.

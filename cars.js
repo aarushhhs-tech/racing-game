@@ -1,0 +1,403 @@
+'use strict';
+// Profile coordinates are longitudinal distance, half width, shoulder height and hood height.
+const bodies = {
+  coupe: [
+    [-2.22, 0.79, 0.47, 0.54],
+    [-2, 0.95, 0.59, 0.68],
+    [-1.47, 1, 0.77, 0.8],
+    [-0.77, 0.92, 0.74, 0.79],
+    [0.36, 0.92, 0.73, 0.8],
+    [1.28, 1, 0.84, 0.86],
+    [1.99, 0.961, 0.78, 0.84],
+    [2.17, 0.877, 0.69, 0.78],
+  ],
+  wedge: [
+    [-2.38, 0.82, 0.32, 0.4],
+    [-1.97, 1.02, 0.55, 0.61],
+    [-1.47, 1.045, 0.68, 0.7],
+    [-0.69, 0.935, 0.63, 0.71],
+    [0.37, 0.935, 0.61, 0.72],
+    [1.41, 1.065, 0.78, 0.81],
+    [2.24, 0.95, 0.72, 0.78],
+  ],
+  muscle: [
+    [-2.41, 0.87, 0.65, 0.72],
+    [-2.14, 1, 0.77, 0.82],
+    [-1.39, 1, 0.82, 0.87],
+    [-0.46, 0.965, 0.78, 0.86],
+    [0.46, 0.965, 0.8, 0.85],
+    [1.47, 1.04, 0.86, 0.94],
+    [2.24, 0.95, 0.81, 0.88],
+  ],
+  fastback: [
+    [-2.17, 0.76, 0.39, 0.52],
+    [-1.61, 0.986, 0.68, 0.71],
+    [-1.25, 0.984, 0.75, 0.77],
+    [-0.51, 0.906, 0.72, 0.79],
+    [0.66, 0.95, 0.77, 0.81],
+    [1.34, 1.032, 0.82, 0.87],
+    [1.91, 0.95, 0.74, 0.8],
+    [2.13, 0.8, 0.57, 0.69],
+  ],
+  saloon: [
+    [-2.31, 0.88, 0.62, 0.75],
+    [-1.36, 0.98, 0.76, 0.81],
+    [-0.7, 0.947, 0.76, 0.84],
+    [1.34, 0.975, 0.82, 0.84],
+    [2.2, 0.91, 0.73, 0.84],
+  ],
+  hatch: [
+    [-2, 0.76, 0.48, 0.58],
+    [-1.39, 0.88, 0.7, 0.8],
+    [-0.8, 0.879, 0.73, 0.8],
+    [1.27, 0.9, 0.78, 0.87],
+    [1.91, 0.85, 0.75, 0.85],
+  ],
+  suv: [
+    [-2.4, 0.88, 0.88, 1],
+    [-1.44, 1.02, 0.99, 1.05],
+    [1.38, 1.04, 1.04, 1.1],
+    [2.29, 0.99, 0.98, 1.06],
+  ],
+  pickup: [
+    [-2.6, 0.95, 0.92, 0.98],
+    [-1.45, 1.06, 0.97, 1.05],
+    [0.68, 1.05, 0.99, 1.08],
+    [2.53, 1.03, 0.97, 1.05],
+  ],
+};
+const roofs = {
+  coupe: [-0.95, -0.25, 0.6, 1.57, 1.315],
+  wedge: [-1.26, -0.21, 0.46, 1.3, 1.145],
+  muscle: [-0.57, 0.04, 0.77, 1.68, 1.34],
+  fastback: [-0.97, -0.25, 0.37, 1.75, 1.255],
+  saloon: [-1.12, -0.37, 0.88, 1.64, 1.439],
+  hatch: [-1.26, -0.48, 1.37, 1.83, 1.46],
+  suv: [-1.28, -0.53, 1.64, 2.15, 1.81],
+  pickup: [-1.21, -0.55, 0.5, 0.69, 1.84],
+};
+const paintEnv = canvasMap(512, 256, (g, w, h) => {
+  let grad = g.createLinearGradient(0, 0, 0, h);
+  ['#152047', '#81baff', '#243359', '#0a0c27', '#513569', '#07051b'].forEach((v, i) =>
+    grad.addColorStop(i / 5, v),
+  );
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 34; i++) {
+    g.fillStyle = pick(['#eb3593', '#80afff', '#cfe7ff', '#06122a']);
+    g.fillRect(rand() * 512, 74 + rand() * 65, 1 + rand() * 8, rand() * 90);
+  }
+});
+paintEnv.mapping = T.EquirectangularReflectionMapping;
+const glass = new T.MeshPhongMaterial({
+  color: 0x081229,
+  specular: 0x849dff,
+  shininess: 80,
+  envMap: paintEnv,
+  combine: T.MixOperation,
+  reflectivity: 0.28,
+  side: T.DoubleSide,
+});
+const tireGeo = new T.CylinderGeometry(1, 1, 1, 24),
+  wheelFace = new T.CylinderGeometry(0.74, 0.74, 1.05, 24),
+  discGeo = new T.CylinderGeometry(0.62, 0.62, 1.07, 24);
+const bodyCache = new Map();
+function skin(rows) {
+  let pos = [],
+    uv = [],
+    ix = [],
+    n = rows[0].length;
+  rows.forEach((row, i) =>
+    row.forEach(([x, y, z], j) => {
+      pos.push(x, y, z);
+      uv.push(j / n, i / rows.length);
+      if (i && j) {
+        let k = i * n + j;
+        ix.push(k - n - 1, k - 1, k, k - n - 1, k, k - n);
+      }
+    }),
+  );
+  let g = new T.BufferGeometry();
+  g.setIndex(ix);
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+function bodyMesh(shape) {
+  if (bodyCache.has(shape)) return bodyCache.get(shape);
+  let rows = bodies[shape].map(([z, w, h, t]) => [
+    [-0.88 * w, 0.17, z],
+    [-w, 0.33, z],
+    [-w, h - 0.08, z],
+    [-w * 0.93, h, z],
+    [-w * 0.66, t, z],
+    [0, t + 0.021, z],
+    [w * 0.66, t, z],
+    [w * 0.93, h, z],
+    [w, h - 0.08, z],
+    [w, 0.33, z],
+    [0.88 * w, 0.17, z],
+  ]);
+  let [a, b, c, d, H] = roofs[shape],
+    base = H > 1.7 ? 1 : 0.748;
+  let canopy = (z, w, y) => [
+    [-w, y - 0.046, z],
+    [-w * 0.88, y, z],
+    [0, y + 0.024, z],
+    [w * 0.88, y, z],
+    [w, y - 0.046, z],
+  ];
+  let top = [
+    canopy(a, 0.83, base),
+    canopy(b, 0.686, H - 0.025),
+    canopy((b + c) / 2, 0.712, H),
+    canopy(c, 0.688, H - 0.025),
+    canopy(d, 0.86, base + 0.025),
+  ];
+  let sides = [-1, 1].map((s) =>
+    skin([
+      [
+        [s * 0.83, base - 0.044, a],
+        [s * 0.69, H - 0.071, b],
+        [s * 0.69, H - 0.071, c],
+        [s * 0.86, base - 0.02, d],
+      ],
+      [
+        [s * 0.845, base - 0.12, a],
+        [s * 0.862, base, b],
+        [s * 0.869, base, c],
+        [s * 0.87, base - 0.11, d],
+      ],
+    ]),
+  );
+  let end = (row) => skin([row, row.map(([x, y, z]) => [x * 0.9, 0.17, z])]);
+  let geo = {
+    hull: skin(rows),
+    nose: end(rows[0]),
+    rear: end(rows.at(-1)),
+    roof: skin(top.slice(1, 4)),
+    glass: [skin(top.slice(0, 2)), skin(top.slice(-2)), ...sides],
+  };
+  bodyCache.set(shape, geo);
+  return geo;
+}
+function beam(parent, a, b, width, color) {
+  let start = new V(...a),
+    end = new V(...b),
+    mid = start.clone().lerp(end, 0.5),
+    obj = box(parent, mid.x, mid.y, mid.z, width, start.distanceTo(end), width, color);
+  obj.quaternion.setFromUnitVectors(new V(0, 1, 0), end.sub(start).normalize());
+  return obj;
+}
+const asphaltShadow = new T.MeshBasicMaterial({
+  map: softDot,
+  color: 0x000008,
+  transparent: true,
+  opacity: 0.95,
+  depthWrite: false,
+});
+function vehicle(c, detail = true) {
+  let obj = new T.Group(),
+    s = c.shape,
+    geo = bodyMesh(s),
+    lines = bodies[s],
+    front = lines[0],
+    back = lines.at(-1),
+    f = front[0],
+    r = back[0],
+    wide = front[1],
+    bw = back[1],
+    height = back[2],
+    low = s === 'wedge',
+    heavy = s === 'suv' || s === 'pickup';
+  let paint = new T.MeshPhongMaterial({
+    color: c.color,
+    side: T.DoubleSide,
+    specular: 0xb9cffc,
+    shininess: 65,
+    envMap: detail ? paintEnv : null,
+    combine: T.MixOperation,
+    reflectivity: 0.19,
+  });
+  let trim = 0x080b18,
+    metal = 0xa9bbd4;
+  for (let part of [geo.hull, geo.nose, geo.rear, geo.roof]) mesh(obj, part, paint);
+  for (let window of geo.glass) mesh(obj, window, glass);
+  let [a, b, k, d, h] = roofs[s],
+    base = heavy ? 1 : 0.75;
+  const inside = box(obj, 0, 0.15, 0, 1.78, 0.115, r - f - 0.11, trim);
+  let wheels = [],
+    breakables = [],
+    tails = new T.MeshBasicMaterial({ color: 0xfc143f }),
+    tireRadius = heavy ? 0.431 : 0.359;
+  let rz = r * 0.647,
+    fz = f * 0.626;
+  for (let side of [-1, 1]) {
+    if (detail) {
+      beam(obj, [side * 0.834, base - 0.025, a], [side * 0.69, h - 0.066, b], 0.053, paint);
+      beam(obj, [side * 0.697, h - 0.066, k], [side * 0.866, base, d], 0.096, paint);
+      beam(obj, [side * 0.7, h - 0.066, mix(b, k, 0.68)], [side * 0.866, base, mix(b, k, 0.68)], 0.054, trim);
+      breakables.push(box(obj, side * 0.991, base + 0.11, b - 0.17, 0.19, 0.082, 0.17, paint));
+      box(obj, side * 0.937, 0.202, 0.04, 0.109, 0.116, 2.16, trim);
+      box(obj, side * 0.947, 0.24, 0.02, 0.103, 0.02, 2.18, paint);
+      box(obj, side * 0.954, base - 0.13, 0.31, 0.036, 0.037, 0.215, trim);
+    }
+    for (let z of [fz, rz]) {
+      let wheel = new T.Group();
+      wheel.position.set(side * (heavy ? 0.974 : 0.923), tireRadius, z);
+      obj.add(wheel);
+      wheels.push(wheel);
+      for (let [g, color] of [
+        [tireGeo, 0x090a12],
+        [wheelFace, detail ? [metal, 0xf4b34b, 0x303a52, 0xecf9ff][c.rim] : 0x546275],
+        [discGeo, 0x151527],
+      ]) {
+        if (!detail && g === discGeo) continue;
+        let o = mesh(wheel, g, material(color));
+        o.rotation.z = PI / 2;
+        o.scale.set(tireRadius, 0.27, tireRadius);
+      }
+      if (detail) {
+        let count = [5, 7, 4, 9][c.rim],
+          color = [0xb9caed, 0xffba40, 0x535d78, 0xffffff][c.rim];
+        for (let j = 0; j < count; j++) {
+          let t = (TAU * j) / count;
+          let o = box(
+            wheel,
+            side * 0.153,
+            0.13 * cos(t),
+            0.13 * sin(t),
+            0.025,
+            0.236,
+            c.rim === 2 ? 0.082 : 0.038,
+            color,
+          );
+          o.rotation.x = t + 0.09;
+        }
+        box(wheel, side * 0.158, 0, 0, 0.036, 0.09, 0.09, trim);
+      }
+    }
+    let frontH = front[2] - 0.08;
+    box(obj, side * wide * 0.66, frontH, f - 0.02, wide * 0.48, 0.076, 0.053, 0xbdefff, false);
+    if (detail) {
+      lamp(obj, side * wide * 0.66, frontH, f - 0.08, 0x77ceff, 1.32, 0.51);
+      box(obj, side * wide * 0.625, frontH + 0.04, f + 0.072, wide * 0.45, 0.034, 0.2, 0xeaffff, false);
+      box(obj, side * bw * 0.68, 0.204, r + 0.06, 0.23, 0.094, 0.124, metal);
+      box(obj, side * bw * 0.68, 0.208, r + 0.126, 0.198, 0.07, 0.01, trim);
+      let flare = lamp(obj, side * bw * 0.6, height - 0.09, r + 0.1, 0xff0039, 0.93, 0.52);
+      flare.name = 'brake';
+    }
+  }
+  box(obj, 0, 0.277, f - 0.027, wide * 0.95, 0.15, 0.095, trim);
+  box(obj, 0, 0.137, f - 0.015, wide * 1.91, 0.049, 0.16, trim);
+  box(obj, 0, height - 0.102, r + 0.014, bw * 1.86, 0.165, 0.05, trim);
+  if (['fastback', 'coupe', 'wedge'].includes(s))
+    box(obj, 0, height - 0.078, r + 0.047, bw * 1.77, 0.053, 0.026, tails);
+  for (let j of [-1, 1]) box(obj, j * bw * 0.632, height - 0.096, r + 0.052, bw * 0.47, 0.089, 0.022, tails);
+  box(obj, 0, 0.352, r + 0.063, 0.505, 0.164, 0.04, trim, false);
+  if (detail) {
+    let plate = mesh(obj, planeGeo, painted('LUMA  81', 256, 80, '#c6d4f0', '#0a1328'), 0, 0.352, r + 0.086);
+    plate.scale.set(0.463, 0.13, 1);
+  }
+  if (detail) {
+    box(obj, 0, 0.186, r + 0.045, bw * 1.12, 0.136, 0.115, trim);
+    for (let j = -2; j <= 2; j++) box(obj, j * 0.163, 0.158, r + 0.13, 0.028, 0.157, 0.147, 0x30354c);
+    if (s === 'pickup') box(obj, 0, 1.067, 1.56, 1.84, 0.03, 1.64, trim);
+    if (c.spoiler) {
+      let wing = c.spoiler === 2 ? 0.31 : 0.079;
+      let y = back[3] + wing;
+      for (let j of [-1, 1])
+        breakables.push(box(obj, j * 0.59, y - wing * 0.52, r - 0.197, 0.067, wing + 0.048, 0.105, trim));
+      breakables.push(box(obj, 0, y, r - 0.205, c.spoiler === 2 ? 2.08 : 1.81, 0.072, 0.277, trim));
+      if (c.spoiler === 2)
+        for (let j of [-1, 1]) breakables.push(box(obj, j * 1.027, y, r - 0.21, 0.032, 0.199, 0.32, paint));
+    }
+    let shadow = mesh(obj, planeGeo, asphaltShadow, 0, 0.047, 0);
+    shadow.rotation.x = -PI / 2;
+    shadow.scale.set(5, 7, 1);
+    shadow.layers.set(1);
+    if (c.glow !== '#000000') {
+      let pool = mesh(
+        obj,
+        planeGeo,
+        new T.MeshBasicMaterial({
+          map: softDot,
+          color: c.glow,
+          transparent: true,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+        }),
+        0,
+        0.057,
+        0,
+      );
+      pool.rotation.x = -PI / 2;
+      pool.scale.set(5.8, 7.7, 1);
+      pool.layers.set(1);
+    }
+  }
+  obj.userData = { wheels, breakables, tails, paint, original: new T.Color(c.color), radius: tireRadius };
+  if (!detail) compactVehicle(obj);
+  scene.add(obj);
+  return obj;
+}
+function removeCar(car) {
+  if (!car) return;
+  scene.remove(car);
+  car.userData.paint.dispose();
+  car.userData.tails.dispose();
+  car.traverse((o) => {
+    if (o.isMesh && o.material.map === softDot && o.material !== asphaltShadow) o.material.dispose();
+  });
+}
+function pose(car, p, dt) {
+  car.position.set(p.x, (p.y || 0) + 0.012, p.z);
+  car.rotation.order = 'YXZ';
+  car.rotation.set(p.pitch || 0, -p.yaw, p.roll || 0);
+  let data = car.userData;
+  for (let wheel of data.wheels) wheel.rotation.x -= ((p.v || 0) * dt) / data.radius;
+  data.tails.color.set(p.brake ? 0xff6677 : 0xe90631);
+  for (let i = 0; i < data.breakables.length; i++)
+    data.breakables[i].visible = (p.damage || 0) < (i < 2 ? 36 + i * 19 : 72);
+  data.paint.color.copy(data.original).multiplyScalar(1 - (p.damage || 0) * 0.0085);
+}
+
+// Bake static NPC components together. Paint and tail lights remain independently tintable.
+function compactVehicle(obj) {
+  const d = obj.userData,
+    rows = new Map();
+  obj.updateMatrixWorld(true);
+  obj.traverse((m) => {
+    if (!m.isMesh) return;
+    const material = m.material;
+    let key =
+      material === d.paint ? 'paint' : material === d.tails ? 'tails' : material === glass ? 'glass' : 'trim';
+    if (!rows.has(key)) rows.set(key, { v: [], n: [], color: [], material });
+    let row = rows.get(key),
+      g = m.geometry,
+      att = g.attributes;
+    const v = new V(),
+      norm = new T.Matrix3().getNormalMatrix(m.matrixWorld);
+    for (let i = 0; i < (g.index ? g.index.count : att.position.count); i++) {
+      let j = g.index ? g.index.getX(i) : i;
+      v.fromBufferAttribute(att.position, j).applyMatrix4(m.matrixWorld).toArray(row.v, row.v.length);
+      v.fromBufferAttribute(att.normal, j).applyNormalMatrix(norm).toArray(row.n, row.n.length);
+      if (key === 'trim') material.color.toArray(row.color, row.color.length);
+    }
+  });
+  obj.clear();
+  d.wheels = [];
+  d.breakables = [];
+  for (let [key, row] of rows) {
+    let g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(row.v, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(row.n, 3));
+    if (key === 'trim') {
+      g.setAttribute('color', new T.Float32BufferAttribute(row.color, 3));
+      row.material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+    }
+    let part = mesh(obj, g, row.material);
+    part.layers.set(1);
+  }
+}

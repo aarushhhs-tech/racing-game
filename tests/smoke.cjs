@@ -1,0 +1,46 @@
+// Run all races using actual game physics and Three.js geometry without a GPU.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const THREE = require('../three.min.js');
+THREE.WebGLRenderer = class {
+  setSize() {}
+  setRenderTarget() {}
+  render() {}
+};
+const noop = () => {};
+const gradient = () => ({ addColorStop: noop });
+const canvasContext = new Proxy(
+  { createLinearGradient: gradient, createRadialGradient: gradient },
+  {
+    get(target, k) {
+      return target[k] || noop;
+    },
+  },
+);
+const element = () => ({ appendChild: noop, getContext: () => canvasContext });
+const store = new Map();
+const context = vm.createContext({
+  console,
+  assert,
+  THREE,
+  window: { addEventListener: noop },
+  document: { createElement: element, getElementById: element },
+  innerWidth: 1100,
+  innerHeight: 670,
+  devicePixelRatio: 1,
+  localStorage: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) },
+});
+for (const filename of [
+  'core.js',
+  'render.js',
+  'cars.js',
+  'world.js',
+  'game.js',
+  'life.js',
+  'effects.js',
+  'tests/simulation.js',
+]) {
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', filename), 'utf8'), context, { filename });
+}
