@@ -1,23 +1,48 @@
-# Apex Shift • Meridian City
+# Apex Shift • Midnight
 
-[Play Apex Shift in your browser](https://aarushhhs-tech.github.io/racing-game/)
+[Play in your browser](https://aarushhhs-tech.github.io/racing-game/)
 
-Choose **Meridian · Open world** and press **Enter city**. You spawn inside the cyan race zone. Start Neon Mile immediately or drive away to explore. Use the colored markers on the map to find Harbor Rush and Skyline Run. Follow the arrow and turquoise road markings, or take your own route through each checkpoint. Race three AI opponents, avoid traffic, and save your best times locally. Hold brake to reverse.
+Pick the free **Toyota Supra**, choose **Meridian · Open world**, and hit **Enter city**. The cyan start zone is right in front of you. Press E to race or drive straight one block north to the green marker for **Kai Works**.
 
-Open index.html in a desktop browser. For gamepads, use HTTPS or run python -m http.server locally and open http://localhost:8000. Press a controller button to wake it. Uses the standard browser gamepad layout.
+## Street career
+
+Start with $3,500. Each finish pays according to position. A win pays $12,500 on Neon Mile, $16,500 on Harbor Rush, or $21,000 on Skyline Run. Classic circuits pay $6,000 per lap for first place. Pause and choose Garage to spend winnings. Preview a locked car, choose Buy, then enter the city. Custom builds remain free.
+
+| Car | Unlock price |
+|---|---:|
+| BMW M3 Competition | $20,000 |
+| BMW M4 CSL | $33,500 |
+| Mercedes-AMG GT | $44,000 |
+| Porsche 911 GT3 | $52,000 |
+| Porsche 911 Turbo S | $65,000 |
+| Ferrari 488 GTB | $74,000 |
+| Ferrari 812 Superfast | $96,000 |
+
+All vehicles are stylized low-poly interpretations. Prices, powertrains and performance are fictional gameplay values.
+
+## Kai Works
+
+Press K for directions. At the green marker, press E or use the shop button. Each part has three levels. A turbo kit adds power, sport tires improve grip, brake kits increase braking force, and reinforcement reduces crash damage. Repairs are free. You can shop on foot if your car is nearby.
+
+At zero health the car explodes. A city wreck ends the current race and returns the repaired car to the shop. In classic circuits you recover on track. Cash, purchases, upgrades and best times save to this browser on this site. Clearing site data resets progress.
+
+## Controls
 
 | Action | Keyboard | Xbox / PlayStation |
 |---|---|---|
-| Select / change | Tab / arrows | D-pad up-down / left-right |
-| Start / pause | Enter from garage / Esc | Menu / Options |
-| Steer | A D | Left stick |
-| Gas / brake | W S | RT LT / R2 L2 |
-| Drift / boost | Space / Shift | X A / Square Cross |
+| Menu navigation | Tab and arrows | D-pad |
+| Select or buy | Enter on button | A / Cross |
+| Start or pause | Enter from garage or Esc | Menu / Options |
+| Steer or turn while walking | A, D | Left stick |
+| Accelerate or move forward | W | RT / R2 |
+| Brake, reverse or walk backward | S | LT / L2 |
+| Drift | Space | X / Square |
+| Boost or sprint | Shift | A / Cross |
 | Camera | C | Y / Triangle |
-| Start nearby street race | E | B / Circle |
-| Next destination or quit current race | M | RB / R1 |
-| Reset to road or last checkpoint (+2 seconds in race) | R | LB / L1 |
+| Race or open shop | E | B / Circle |
+| Shop directions | K | D-pad up |
+| Exit stopped car or re-enter nearby | F | D-pad down |
+| Cycle race destination or abandon race | M | RB / R1 |
+| Return to car, reset road position or reset to checkpoint (+2 s) | R | LB / L1 |
 
-## Classic circuits
-
-Select Sunset Ridge, Midnight Bay or Alpine Run in the garage to race five opponents. The car follows the course direction with arcade steering assist. Brake before the chevrons, steer into the bend to counter outward slide, and boost on exits. Custom builds use a typed name, six generic 3D bodies and eight powertrains. Presets are fictional builds with illustrative specs. Best times are stored per course and lap count in your browser.
+Walking is available in free roam. Press a controller button to wake it. Gamepads use the browser's standard mapping. To play offline, open index.html or serve the folder on localhost with python -m http.server.
