@@ -9,6 +9,7 @@
     bowl: 'Night lanes',
     dart: 'Triple twenty',
     pool: 'Corner pocket',
+    golf: 'Willow • Pitch & putt',
   };
   let board,
     handler,
@@ -65,6 +66,7 @@
       else if (k) handler?.(k);
     };
     if (id === 'blackjack' || id === 'poker') cards(id === 'poker');
+    else if (id === 'golf') golf();
     else sport(id);
   };
   const suit = (n) => floor(n / 13),
@@ -241,6 +243,153 @@
     };
     ready();
   }
+  function golf() {
+    $('surfaceGame').innerHTML = '<canvas id="playfield" width="720" height="320"></canvas>';
+    const ctx = document.getElementById('playfield').getContext('2d'),
+      msg = $('msgGame'),
+      acts = $('acts');
+    const course = [
+      [550, 165, 0],
+      [623, 98, 37],
+      [640, 212, -48],
+    ];
+    let hole = 0,
+      strokes = 0,
+      x = 65,
+      y = 163,
+      aim = 0,
+      t = 0,
+      flying = null,
+      frame,
+      done = false;
+    function tee() {
+      x = 65;
+      y = 163;
+      aim = 0;
+      t = 0;
+      acts.innerHTML =
+        button('left', '↖ Aim') + button('swing', 'Swing • Space', 'primary') + button('right', 'Aim ↗');
+      msg.textContent =
+        'Aim with the buttons. Swing when the power reaches the white mark. Get within 16 yards.';
+    }
+    const power = () => 0.5 - 0.5 * cos(t * 3);
+    const circle = (x, y, r, c) => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    };
+    function hit() {
+      if (flying || done) return;
+      const [a, b, w] = course[hole],
+        angle = atan2(b - y, a - x) + aim,
+        p = power(),
+        length = 650 * p;
+      flying = {
+        x,
+        y,
+        endX: clamp(x + cos(angle) * length, 25, 695),
+        endY: clamp(y + sin(angle) * length + w * p, 45, 260),
+        age: 0,
+      };
+      strokes++;
+    }
+    handler = (k) => {
+      if (k === 'again' && done) {
+        golf();
+        return;
+      }
+      if (k === 'swing') hit();
+      else if (!flying && !done) aim = clamp(aim + (k === 'left' ? -0.04 : 0.04), -0.8, 0.8);
+    };
+    pressed = hit;
+    let last = performance.now();
+    function draw(now) {
+      const dt = min(0.05, (now - last) / 1000);
+      last = now;
+      t += dt;
+      const [a, b, w] = course[hole];
+      ctx.fillStyle = '#103c37';
+      ctx.fillRect(0, 0, 720, 320);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#388960';
+      ctx.lineWidth = 132;
+      ctx.beginPath();
+      ctx.moveTo(75, 160);
+      ctx.lineTo(a, b);
+      ctx.stroke();
+      circle(a, b, 47, '#64b977');
+      circle(a, b, 16, '#21634e');
+      circle(a, b, 5, '#122432');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(a, b - 43, 2, 43);
+      ctx.fillStyle = '#ff524f';
+      ctx.fillRect(a, b - 43, 25, 15);
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillStyle = 'white';
+      ctx.fillText(
+        'HOLE ' +
+          (hole + 1) +
+          ' / 3      •      ' +
+          strokes +
+          ' shots      •      Wind ' +
+          (w > 0 ? '↓' : w < 0 ? '↑' : '') +
+          abs(w) +
+          '      •      ' +
+          round((aim * 180) / PI) +
+          '°',
+        22,
+        26,
+      );
+      const d = hypot(a - x, b - y),
+        angle = atan2(b - y, a - x) + aim;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffffaa';
+      ctx.setLineDash([6, 7]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + cos(angle) * d, y + sin(angle) * d);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#142433';
+      ctx.fillRect(40, 285, 640, 15);
+      ctx.fillStyle = '#d4ff51';
+      ctx.fillRect(40, 285, 640 * power(), 15);
+      ctx.fillStyle = 'white';
+      ctx.fillRect(40 + 640 * min(1, d / 650), 279, 3, 27);
+      let lift = 0;
+      if (flying) {
+        const f = flying,
+          u = min(1, (f.age += dt * 1.6));
+        x = mix(f.x, f.endX, u);
+        y = mix(f.y, f.endY, u);
+        lift = 44 * sin(u * PI);
+        if (u === 1) {
+          flying = null;
+          t = 0;
+          aim = 0;
+          if (hypot(a - x, b - y) <= 16) {
+            if (++hole === 3) {
+              done = true;
+              const prize = max(350, 4000 - strokes * 185);
+              ext.reward('Willow golf', prize, 12);
+              msg.textContent = 'Three holes in ' + strokes + ' shots • ' + money(prize);
+              acts.innerHTML = button('again', 'Play again');
+              return;
+            }
+            tee();
+          }
+        }
+      }
+      circle(x, y, 6, '#082e2c');
+      circle(x, y - lift, 6, 'white');
+      frame = requestAnimationFrame(draw);
+    }
+    tee();
+    draw(last);
+    dispose = () => cancelAnimationFrame(frame);
+  }
+
   function sport(id) {
     let surface = $('surfaceGame'),
       msg = $('msgGame');

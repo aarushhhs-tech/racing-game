@@ -111,6 +111,7 @@
   function games() {
     return (
       '<div class=tiles>' +
+      item('game~golf', 'Pitch & putt', 'Three holes • wind and distance') +
       item('rally', 'Pulse rally', 'Keep the ball in play') +
       gameList.map(card).join('') +
       arcade() +
@@ -212,8 +213,13 @@
       '</div><div class="tabs">' +
       choices.map((s, i) => btn('n-' + s, names[i], active === i ? 'selected' : '')).join('') +
       '</div><div id=sheet><div class=row><h2>' +
-      ({ avatar: 'Your character', quick: 'Quick play', decor: 'Your home', phone: 'Luma Link' }[page] ||
-        titles[active]) +
+      ({
+        plus: 'Westline',
+        avatar: 'Your character',
+        quick: 'Quick play',
+        decor: 'Your home',
+        phone: 'Luma Link',
+      }[page] || titles[active]) +
       '</h2><small class=cyan>' +
       (ext.sandbox ? 'SANDBOX' : 'CITY GUIDE') +
       '</small></div>' +
