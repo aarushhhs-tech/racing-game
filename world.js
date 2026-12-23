@@ -1,3 +1,45 @@
+const footprints = [];
+// Countryside features. They live up here so driving, scenery and the race map share them.
+const hills = [],
+  lakes = [],
+  forests = [];
+const ground = (x, z) =>
+  hills.reduce((y, h) => {
+    const d = Math.hypot(x - h.x, z - h.z);
+    return d < h.r ? Math.max(y, h.h * Math.cos((d / h.r) * (Math.PI / 2)) ** 2) : y;
+  }, 0);
+// Lake shores wobble with the angle, and never reach past the lake's nominal radius.
+const shore = (l, a) => (l.r * (1 + 0.22 * Math.sin(3 * a + l.x) + 0.12 * Math.sin(5 * a + l.z))) / 1.34;
+const inLake = (x, z, gap = 0) =>
+  lakes.some((l) => Math.hypot(x - l.x, z - l.z) < shore(l, Math.atan2(z - l.z, x - l.x)) + gap);
+// Coastlines: the old city, Midtown and the mainland, with water in the channels between.
+const coasts = [
+  [[-590,-1330],[-330,-1400],[-80,-1360],[220,-1410],[440,-1290],[600,-1060],[545,-800],[640,-520],[575,-230],[625,60],[560,330],[650,600],[610,930],[380,1000],[90,975],[-240,1005],[-590,985]],
+  [[-600,1135],[-330,1118],[-60,1150],[220,1112],[470,1140],[610,1125],[665,1330],[625,1560],[680,1780],[610,2020],[640,2230],[470,2390],[190,2360],[-30,2440],[-270,2370],[-480,2430],[-620,2250],[-570,1980],[-640,1700],[-565,1450]],
+  [[-2600,-1400],[-590,-1330],[-640,-1050],[-585,-760],[-615,-430],[-575,-120],[-600,240],[-570,560],[-590,985],[-760,1045],[-960,1110],[-905,1400],[-1010,1700],[-870,2000],[-960,2300],[-900,2550],[-2600,2550]],
+];
+const curve = (list, step = 45) => {
+  const out = [list[0]];
+  for (let k = 0; k < list.length - 1; k++) {
+    const p0 = list[k - 1] || list[k],
+      p1 = list[k],
+      p2 = list[k + 1],
+      p3 = list[k + 2] || p2,
+      n = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / step));
+    for (let m = 1; m <= n; m++) {
+      const t = m / n;
+      out.push(
+        m === n
+          ? p2
+          : [0, 1].map(
+              (i) =>
+                0.5 * (2 * p1[i] + (p2[i] - p0[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t * t + (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t * t * t),
+            ),
+      );
+    }
+  }
+  return out;
+};
 'use strict';
 const roadTiles = [],
   roadGroups = new Map(),
@@ -211,6 +253,55 @@ function windowMat(warm) {
 }
 const coldFacades = windowMat(false),
   warmFacades = windowMat(true);
+// Extra facade styles, so neighbouring buildings do not share one window pattern.
+function styleMat(bg, lights, cw, ch, gx, gy, odds) {
+  const r = seedRand(cw * 31 + ch);
+  const map = canvasMap(256, 512, (g, w, h) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    for (let x = gx / 2; x < w; x += cw + gx)
+      for (let y = gy / 2; y < h; y += ch + gy) {
+        g.fillStyle = r() < odds ? lights[floor(r() * lights.length)] : '#171b33';
+        g.fillRect(x, y, cw, ch);
+      }
+  });
+  return new T.MeshBasicMaterial({ map });
+}
+const facades = [
+  coldFacades,
+  warmFacades,
+  styleMat('#10202e', ['#7ff0ff', '#4ab8d0'], 250, 12, 6, 14, 0.55), // ribbon windows
+  styleMat('#211a2e', ['#ffe0a0', '#d9a860'], 10, 500, 16, 12, 0.6), // tall fins
+  styleMat('#4a2c2a', ['#ffcf84', '#e89a5c'], 22, 34, 30, 30, 0.45), // brick, small windows
+  styleMat('#2c3350', ['#d6e4ff', '#8fa8e0'], 56, 40, 8, 10, 0.4), // office grid
+  styleMat('#141030', ['#ff7ac0', '#a98bff', '#62e6ff'], 26, 18, 6, 8, 0.3), // neon flats
+];
+// A different rooftop for each roll: tank, spire, stepped peak, helipad, garden or plant room.
+function rooftop(x, y, z, w, l, kind, tint) {
+  const put = (dx, dy, dz, sw, sh, sl, c, ry = 0) => batch(x + dx, y + dy + sh / 2, z + dz, sw, sh, sl, c, ry);
+  put(0, 0, 0, w + 0.6, 0.6, l + 0.6, tint);
+  if (kind === 0) {
+    for (let s of [-1, 1]) for (let t of [-1, 1]) put(s * 2, 0.6, t * 2, 0.4, 4, 0.4, 0x2a2024);
+    put(0, 4.6, 0, 6, 5, 6, 0x8a5a3c);
+    put(0, 4.6, 0, 6, 5, 6, 0x7a4c34, PI / 4);
+  } else if (kind === 1) {
+    put(0, 0.6, 0, w * 0.3, 4, l * 0.3, 0x39406a);
+    put(0, 4.6, 0, 0.7, 16, 0.7, 0xc8d4ff);
+    put(0, 20.6, 0, 1.4, 1.4, 1.4, 0xff2448);
+  } else if (kind === 2) {
+    for (let k = 0; k < 6; k++) put(0, 0.6 + k * 1.8, 0, w * (0.9 - k * 0.15), 1.8, l * (0.9 - k * 0.15), tint);
+  } else if (kind === 3) {
+    put(0, 0.6, 0, w * 0.7, 0.3, l * 0.7, 0x565c74);
+    for (let s of [-1, 1]) put(s * 2.5, 0.9, 0, 1, 0.1, 8, 0xffd23f);
+    put(0, 0.9, 0, 5, 0.1, 1, 0xffd23f);
+  } else if (kind === 4) {
+    put(0, 0.6, 0, w * 0.85, 0.4, l * 0.85, 0x2f7a52);
+    for (let s of [-1, 1]) for (let t of [-1, 1]) put(s * w * 0.3, 1, t * l * 0.3, 2.6, 2.6, 2.6, 0x3fa06a, 0.6);
+  } else {
+    put(-w * 0.2, 0.6, 0, w * 0.3, 2.2, l * 0.4, 0x8a90a8);
+    put(w * 0.22, 0.6, l * 0.15, w * 0.25, 3.5, l * 0.25, 0x5a607a);
+  }
+}
 const neon = [0x00f7fa, 0xed168b, 0x5454ff, 0xe031ff, 0x55bfff];
 const ads = [
   'LUMA 24',
@@ -236,8 +327,9 @@ function lampPost(x, z, y = 0, hue = 0xb1dcff, height = 7) {
 function building(x, z, w, l, h, id) {
   let warm = id === 1 || id === 2,
     accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
+  footprints.push([x, z, w, l]);
   batch(x, 0.08, z, w + 3.8, 0.27, l + 3.8, 0x272439);
-  batch(x, h / 2 + 1, z, w, h, l, 0xffffff, 0, warm ? warmFacades : coldFacades);
+  batch(x, h / 2 + 1, z, w, h, l, 0xffffff, 0, facades[abs(round(x * 3 + z)) % 7]);
   batch(x, 2.75, z, w + 0.45, 5.5, l + 0.45, 0x0c1027);
   batch(x, 5.59, z, w + 0.5, 0.19, l + 0.5, accent);
   batch(x, h + 1, z, w + 0.2, 0.19, l + 0.2, accent);
@@ -645,37 +737,193 @@ function routeTo(a, b) {
   return pts;
 }
 // Open countryside west of the city: a long loop, a cross road and room to drive off-road.
-const wild = [[-750,0],[-900,-450],[-1250,-750],[-1650,-450],[-1700,200],[-1400,700],[-950,600],[-750,0]].map(([x, z]) => point(x, z));
-roadStrip([point(-560, 0), point(-750, 0)], 11, 3);
-roadStrip(wild, 12, 3);
-roadStrip([point(-750, 0), point(-1150, -80), point(-1700, 200)], 9, 3);
+// Midtown: long avenues, short cross streets and a diagonal Broadway, reached by a winding country road.
+const midX = [-420, -235, -20, 170, 420],
+  midZ = [1200, 1310, 1450, 1550, 1700, 1810, 1970, 2070, 2200];
+// Streets wander a little so no two blocks match; the north corners stay put for the bridges.
+const midNode = (i, j) =>
+  j === 0 && (i === 0 || i === 4) ? [midX[i], 1200] : [midX[i] + 30 * sin(j * 0.8 + i) + Math.max(0, j - 3) * 16, midZ[j] + 22 * sin(i * 1.7 + j * 0.4)];
+// Long stretches are split up, because GPS expects road nodes at most 140 m apart.
+const midRoad = (list, width, id = 0) => {
+  const out = [list[0]];
+  for (let k = 1; k < list.length; k++) {
+    const [ax, az] = list[k - 1],
+      [bx, bz] = list[k],
+      n = Math.ceil(Math.hypot(bx - ax, bz - az) / 130);
+    for (let m = 1; m <= n; m++) out.push([ax + ((bx - ax) * m) / n, az + ((bz - az) * m) / n]);
+  }
+  roadStrip(out.map(([x, z]) => point(x, z)), width, id);
+};
+for (let j = 0; j < 9; j++) for (let i = 0; i < 4; i++) midRoad([midNode(i, j), midNode(i + 1, j)], 6.5);
+for (let i = 0; i < 5; i++) for (let j = 0; j < 8; j++) midRoad([midNode(i, j), midNode(i, j + 1)], 9);
+for (let i = 0; i < 4; i++) midRoad([midNode(i, i * 2), midNode(i + 1, i * 2 + 2)], 8);
+midRoad(curve([[-950, 600], [-915, 760], [-935, 900], [-870, 1070], [-730, 1190], [-570, 1230], midNode(0, 0)]), 8, 3);
+// Two more bridges from the South Coast, then a curving waterfront highway around the east and south.
+midRoad(curve([[-600, 900], [-562, 1060], [-500, 1165], midNode(0, 0)]), 9, 3);
+midRoad(curve([[600, 900], [582, 1060], [530, 1165], midNode(4, 0)]), 9, 3);
+midRoad(curve([midNode(4, 0), [545, 1340], [590, 1600], [560, 1900], [545, 2150], [430, 2300], [200, 2270], [-20, 2340], [-250, 2270], midNode(0, 8)]), 9, 3);
+midRoad([midNode(4, 8), [545, 2150]], 8);
+// Village lanes and a switchback road into the western foothills.
+midRoad(curve([[-900, -450], [-1010, -335], [-1140, -345], [-1240, -230]]), 6.5);
+midRoad(curve([[-1700, 200], [-1580, 270], [-1450, 215], [-1340, 320]]), 6.5);
+midRoad(curve([[-1400, 700], [-1345, 560], [-1200, 530], [-1105, 410]]), 6.5);
+midRoad(curve([[-1650, -450], [-1790, -500], [-1830, -640], [-1740, -730], [-1835, -840], [-1760, -930], [-1840, -990]]), 6.5);
+const wild = [[-750,0],[-835,-190],[-815,-330],[-900,-450],[-1040,-640],[-1250,-750],[-1430,-690],[-1520,-520],[-1650,-450],[-1735,-240],[-1640,-40],[-1700,200],[-1570,430],[-1555,610],[-1400,700],[-1210,640],[-1090,680],[-950,600],[-850,420],[-890,210],[-750,0]].map(([x, z]) => point(x, z));
+midRoad([[-560, 0], [-750, 0]], 11, 3);
+midRoad(curve(wild.map((p) => [p.x, p.z])), 12, 3);
+midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]]), 9, 3);
 {
-  const grass = mesh(scene, planeGeo, material(0x17302c, false), -1240, -0.12, -25);
-  grass.rotation.x = -PI / 2;
-  grass.scale.set(1280, 2100, 1);
-  const rng = seedRand(77);
+  const rng = seedRand(4242);
+  const roadGap = (x, z) => Math.min(...streets.map((s) => Math.hypot(x - closest({ x, z }, s.a, s.b).x, z - closest({ x, z }, s.a, s.b).z) - s.width));
+  // Drop features at random spots that are clear of roads, villages and each other.
+  const scatter = (list, count, min, max, margin, extra) => {
+    for (let n = 0; n < 1500 && list.length < count; n++) {
+      const r = min + rng() * (max - min),
+        x = -1820 + r * 0.3 + rng() * (1150 - r * 0.6),
+        z = -970 + rng() * 1880;
+      if ([...lakes, ...hills, ...forests].some((o) => Math.hypot(x - o.x, z - o.z) < o.r + r + 8) || roadGap(x, z) < r + margin) continue;
+      list.push({ x, z, r, ...extra(r) });
+    }
+  };
+  scatter(lakes, 5, 35, 75, 30, () => ({}));
+  scatter(hills, 14, 40, 95, 34, (r) => ({ h: r * (0.2 + rng() * 0.12) }));
+  scatter(forests, 12, 30, 80, 12, () => ({}));
+  // Neighbouring summits overlap the first ones, so hills form ridges.
+  for (let h of [...hills]) {
+    const a = rng() * 6.28;
+    for (let k of [1, 2]) {
+      const r = h.r * (1 - k * 0.2),
+        x = h.x + cos(a) * h.r * 0.75 * k,
+        z = h.z + sin(a) * h.r * 0.75 * k;
+      if (roadGap(x, z) > r + 30 && !inLake(x, z, r)) hills.push({ x, z, r, h: h.h * (1 - k * 0.22) });
+    }
+  }
+  // Woods spill out of the western foothills.
+  for (let z = -950; z <= 900; z += 90) {
+    const r = 35 + rng() * 45,
+      x = -1900 + r + rng() * 40;
+    if (roadGap(x, z) > r + 8 && !inLake(x, z, r)) forests.push({ x, z, r });
+  }
+  const flat = (x, z, r, y, color) => {
+    const o = mesh(scene, new T.CircleGeometry(r, 28), material(color, false), x, y, z);
+    o.rotation.x = -PI / 2;
+  };
+  const patch = (l, grow, y, color) => {
+    const pts = [];
+    for (let k = 0; k < 40; k++) {
+      const a = (k / 40) * PI * 2,
+        d = shore(l, a) + grow;
+      pts.push(new T.Vector2(l.x + cos(a) * d, -(l.z + sin(a) * d)));
+    }
+    const o = mesh(scene, new T.ShapeGeometry(new T.Shape(pts)), material(color, false), 0, y, 0);
+    o.rotation.x = -PI / 2;
+  };
+  for (let l of lakes) {
+    patch(l, 5, 0, 0x8f7a58);
+    patch(l, 0, 0.08, 0x1d6688);
+    for (let i = 0; i < 10; i++)
+      batch(l.x + (rng() - 0.5) * l.r * 0.8, 0.12, l.z + (rng() - 0.5) * l.r * 0.8, 3 + rng() * 9, 0.04, 0.3, 0x67b9d0);
+  }
+  // Streams run down from the mountains into each lake, passing under the roads.
+  for (let l of lakes) {
+    const path = curve([[-1960, l.z - 160], [(-1960 + l.x) / 2, l.z - 40], [l.x, l.z]], 30);
+    for (let k = 1; k < path.length; k++) {
+      const [ax, az] = path[k - 1],
+        [bx, bz] = path[k];
+      batch((ax + bx) / 2, -0.03, (az + bz) / 2, 7, 0.06, Math.hypot(bx - ax, bz - az) + 3, 0x1d6688, Math.atan2(bx - ax, bz - az));
+    }
+  }
+  const slope = new T.MeshLambertMaterial({ color: 0x4a8a58, flatShading: true, side: T.DoubleSide });
+  for (let h of hills) {
+    const profile_ = [];
+    for (let k = 10; k >= 0; k--) profile_.push(new T.Vector2((h.r * k) / 10, h.h * Math.cos((k / 10) * (PI / 2)) ** 2 - 0.1));
+    mesh(scene, new T.LatheGeometry(profile_, 24), slope, h.x, 0, h.z);
+  }
+  for (let f of forests)
+    for (let i = 0; i < f.r * 1.3; i++) {
+      const a = rng() * 6.28,
+        d = Math.sqrt(rng()) * f.r,
+        x = f.x + cos(a) * d,
+        z = f.z + sin(a) * d,
+        h = 7 + rng() * 9;
+      batch(x, h * 0.15, z, 0.8, h * 0.3, 0.8, 0x3a2a24);
+      for (let k = 0; k < 3; k++) batch(x, h * (0.38 + k * 0.23), z, h * (0.48 - k * 0.13), h * 0.25, h * (0.48 - k * 0.13), [0x174f3e, 0x1f6b52, 0x2a8260][k], a);
+    }
+  // Ploughed and planted fields with hay bales.
+  const fields = [];
+  const lanes = streets.filter((e) => e.id === 0 && e.a.x < -950 && e.width < 9);
+  for (let n = 0; n < 900 && fields.length < 16; n++) {
+    const e = lanes[floor(rng() * lanes.length)],
+      r = 24 + rng() * 16,
+      x = e.a.x + (rng() - 0.5) * 220,
+      z = e.a.z + (rng() - 0.5) * 220;
+    if (roadGap(x, z) > r + 26 && !inLake(x, z, r) && ![...fields, ...hills, ...forests].some((o) => Math.hypot(x - o.x, z - o.z) < o.r + r))
+      fields.push({ x, z, r });
+  }
+  for (let f of fields) {
+    const s = f.r * 1.3,
+      crop = [0x9a8440, 0x4d7a36, 0x6e4a34][floor(rng() * 3)];
+    batch(f.x, -0.04, f.z, s, 0.08, s, 0x40362a);
+    for (let k = -s / 2 + 3; k < s / 2; k += 5) batch(f.x + k, 0.2, f.z, 1.8, 0.4, s - 3, crop);
+    for (let k = 0; k < 3; k++) batch(f.x - s / 2 - 2, 1, f.z - 8 + k * 7, 2.6, 2, 2.6, 0xd8b85a, rng());
+  }
+}
+{
+    const rng = seedRand(77);
   for (let i = 0; i < 700; i++) {
     let x = -1850 + rng() * 1220,
       z = -1000 + rng() * 1950;
-    if (surface({ x, z }).edge < 9) continue;
-    let h = 4 + rng() * 7;
-    batch(x, h * 0.2, z, 0.7, h * 0.4, 0.7, 0x3a2a24);
+    if (surface({ x, z }).edge < 9 || inLake(x, z, 8)) continue;
+    let h = 4 + rng() * 7,
+      g = ground(x, z);
+    batch(x, g + h * 0.2, z, 0.7, h * 0.4, 0.7, 0x3a2a24);
     for (let k = 0; k < 3; k++)
-      batch(x, h * (0.45 + k * 0.22), z, h * (0.55 - k * 0.14), h * 0.24, h * (0.55 - k * 0.14), [0x1f6b52, 0x27805c, 0x33996a][k], rng());
+      batch(x, g + h * (0.45 + k * 0.22), z, h * (0.55 - k * 0.14), h * 0.24, h * (0.55 - k * 0.14), [0x1f6b52, 0x27805c, 0x33996a][k], rng());
   }
   for (let i = 0; i < 2200; i++) {
     let x = -1840 + rng() * 1220,
       z = -1000 + rng() * 1940;
-    if (surface({ x, z }).edge < 3) continue;
+    if (surface({ x, z }).edge < 3 || inLake(x, z, 4)) continue;
     let s = 0.5 + rng() * 2;
-    batch(x, 0, z, s, i % 9 ? 0.25 : s, s, i % 9 ? (i % 2 ? 0x2c5a45 : 0x45703c) : 0x66708c, rng() * 3);
+    batch(x, ground(x, z), z, s, i % 9 ? 0.25 : s, s, i % 9 ? (i % 2 ? 0x2c5a45 : 0x45703c) : 0x66708c, rng() * 3);
   }
-  // Ridge line on the horizon.
-  for (let i = 0; i < 26; i++) {
-    let z = -1150 + i * 90,
-      h = 60 + rng() * 130;
-    for (let k = 0; k < 5; k++)
-      batch(-1960 - rng() * 40, (h / 5) * (k + 0.5), z, 160 - k * 28, h / 5, 150 - k * 24, k === 4 ? 0xbfd0ff : 0x252b55);
+  for (let x = -1750; x <= -630; x += 140)
+    for (let z = -910; z <= 910; z += 140)
+      if (surface({ x, z }).edge > 3 && !inLake(x, z, 9) && ground(x, z) < 0.5) {
+        batch(x, 0.2, z, 12, 0.5, 12, 0x8a6a44, PI / 4);
+        batch(x, 0.55, z, 7, 0.6, 7, 0xb08a58, PI / 4);
+      }
+}
+// Mountain ranges: clusters of uneven peaks behind darker green foothills. No fog, so they read from far away.
+{
+  const rng = seedRand(91),
+    cone = new T.ConeGeometry(1, 1, 7),
+    tint = (color) => new T.MeshLambertMaterial({ color, flatShading: true, fog: false, emissive: 0x0c1230 }),
+    rock = [0x26305c, 0x2f3b6b, 0x3a4677, 0x453d6e].map(tint),
+    hill = [0x1c4a42, 0x23564a].map(tint),
+    snow = new T.MeshBasicMaterial({ color: 0xb9c8f2, fog: false });
+  const peak = (x, z, h, r, mat) => {
+    const o = mesh(scene, cone, mat, x, h / 2 - 3, z),
+      spin = rng() * 6,
+      squash = 0.6 + rng() * 0.6;
+    o.scale.set(r, h, r * squash);
+    o.rotation.y = spin;
+    if (h > 190) {
+      const cap = mesh(scene, cone, snow, x, h * 0.86 - 3, z);
+      cap.scale.set(r * 0.285, h * 0.285, r * squash * 0.285);
+      cap.rotation.y = spin;
+    }
+  };
+  const range = (x, z) => {
+    const h = 90 + rng() * rng() * 260;
+    peak(x, z, h, h * (0.7 + rng() * 0.6), rock[floor(rng() * 4)]);
+    for (let k = 0; k < 2; k++) peak(x + rng() * 160 - 80, z + rng() * 220 - 110, h * (0.4 + rng() * 0.35), h * 0.55, rock[floor(rng() * 4)]);
+  };
+  for (let z = -1200; z <= 2400; z += 130 + rng() * 150) range(-2230 - rng() * 220, z);
+  for (let x = -1900; x <= -900; x += 150 + rng() * 120) range(x, 1700 + rng() * 260);
+  for (let z = -1050; z <= 1000; z += 60 + rng() * 90) {
+    const h = 18 + rng() * 32;
+    peak(-1985 - rng() * 60, z, h, h * 2, hill[floor(rng() * 2)]);
   }
 }
 // Festival balloons drifting over the island.
@@ -692,9 +940,236 @@ roadStrip([point(-750, 0), point(-1150, -80), point(-1700, 200)], 9, 3);
   scene.add(g);
 });
 
+// Neighbourhoods on every open lot, kept clear of roads and venues.
+{
+  const rng = seedRand(555);
+  const venues = [[0,-64],[-350,104],[140,-75],[-140,79],[140,46],[0,98],[-140,-205],[420,57],[-280,194],[140,198],[420,-208],[0,715],[-378,762],[370,747],[-140,349]];
+  const clear = (x, z, gap) => surface({ x, z }).edge > gap && !venues.some(([a, b]) => Math.hypot(x - a, z - b) < 55);
+  for (let x = -590; x <= 570; x += 34)
+    for (let z = -1000; z <= 540; z += 34) {
+      if (!clear(x, z, 24)) continue;
+      if (rng() < 0.2) {
+        batch(x, 0.15, z, 28, 0.3, 28, 0x1f5a43);
+        for (let k = 0; k < 6; k++) {
+          let tx = x - 10 + rng() * 20,
+            tz = z - 10 + rng() * 20;
+          batch(tx, 1.5, tz, 0.6, 3, 0.6, 0x4a342a);
+          batch(tx, 4, tz, 3.4, 2.8, 3.4, rng() < 0.3 ? 0xff7fb8 : 0x2f9a68, rng());
+        }
+        continue;
+      }
+      let h = 8 + rng() * 26;
+      footprints.push([x, z, 22, 22]);
+      batch(x, h / 2, z, 22, h, 22, 0xffffff, 0, facades[floor(rng() * 7)]);
+      rooftop(x, h, z, 22, 22, floor(rng() * 6), neon[floor(rng() * neon.length)]);
+    }
+  // Villages line their lanes, houses facing the road with gaps between them.
+  for (let e of streets.filter((s) => s.id === 0 && s.a.x < -950 && s.a.x > -1720 && s.width < 9))
+    for (let d = 14; d < e.len; d += 24)
+      for (let side of [-1, 1]) {
+        const t = d / e.len,
+          off = (20 + rng() * 6) * side,
+          x = e.a.x + (e.b.x - e.a.x) * t + cos(e.heading) * off,
+          z = e.a.z + (e.b.z - e.a.z) * t + sin(e.heading) * off;
+        if (!clear(x, z, 9)) continue;
+        const h = 4 + rng() * 5,
+          yaw = -e.heading;
+        footprints.push([x, z, 11, 11]);
+        batch(x, h / 2, z, 10, h, 11, [0xd9774f, 0xe0c068, 0x6aa0c8, 0xb873b0][floor(rng() * 4)], yaw);
+        const style = floor(rng() * 3),
+          roof = [0x4a2838, 0x8a3b32, 0x2f4a6a, 0x3d5a3a][floor(rng() * 4)];
+        if (style === 0) batch(x, h + 0.9, z, 12, 1.6, 13, roof, yaw);
+        else if (style === 1)
+          for (let k = 0; k < 4; k++) batch(x, h + 0.4 + k * 0.8, z, 11 - k * 2.8, 0.8, 12.4, roof, yaw);
+        else {
+          batch(x, h + 0.3, z, 11, 0.6, 12, roof, yaw);
+          batch(x, h + 2.4, z, 6, 3.6, 7, 0xe8dcc0, yaw);
+          batch(x, h + 4.5, z, 7, 0.8, 8, roof, yaw);
+        }
+        batch(x + 3, h + 2.6, z + 2, 1.2, 3, 1.2, 0x6b5a58, yaw);
+        batch(x - cos(e.heading) * 5.1 * side, h * 0.4, z - sin(e.heading) * 5.1 * side, 0.2, h * 0.6, 2, 0xffe29a, yaw);
+      }
+}
+
+// Highway furniture: guardrails, lane dashes, tall lamps and overhead signs.
+{
+  let run = 0,
+    n = 0;
+  for (let e of streets.filter((s) => s.id === 3)) {
+    const c = cos(e.heading),
+      s = sin(e.heading),
+      yaw = -e.heading;
+    for (let d = 0; d < e.len; d += 6, run += 6, n++) {
+      const t = d / e.len,
+        x = e.a.x + (e.b.x - e.a.x) * t,
+        z = e.a.z + (e.b.z - e.a.z) * t,
+        y = e.a.y + (e.b.y - e.a.y) * t;
+      for (let side of [-1, 1]) {
+        const at = (o) => ({ x: x + c * o * side, z: z + s * o * side });
+        const edge = at(e.width + 1);
+        if (surface(edge).edge > 0.4) {
+          batch(edge.x, y + 0.8, edge.z, 0.25, 0.45, 6.2, 0xaab8d8, yaw);
+          batch(edge.x, y + 0.4, edge.z, 0.3, 0.8, 0.3, 0x4a5478, yaw);
+          if (n % 10 === 0) lampPost(at(e.width + 2).x, at(e.width + 2).z, y, 0xffc46a, 11);
+        }
+        if (n % 2 === 0) {
+          const lane = at(e.width * 0.5);
+          batch(lane.x, y + 0.06, lane.z, 0.22, 0.03, 4, 0xe8eeff, yaw);
+        }
+      }
+      if (n % 45 === 20 && [-1, 1].every((k) => surface({ x: x + c * (e.width + 1) * k, z: z + s * (e.width + 1) * k }).edge > 0.4)) {
+        for (let side of [-1, 1]) batch(x + c * (e.width + 1) * side, y + 4.5, z + s * (e.width + 1) * side, 0.6, 9, 0.6, 0x8792b4, yaw);
+        batch(x, y + 9, z, e.width * 2 + 2.6, 0.6, 0.6, 0x8792b4, yaw);
+        for (let side of [-1, 1]) {
+          batch(x + c * e.width * 0.45 * side, y + 10.4, z + s * e.width * 0.45 * side, e.width * 0.7, 2.6, 0.4, 0x12704e, yaw);
+          batch(x + c * e.width * 0.45 * side, y + 10.4, z + s * e.width * 0.45 * side, e.width * 0.5, 0.35, 0.5, 0xffffff, yaw);
+        }
+      }
+    }
+  }
+}
+
+// Midtown buildings: art deco setbacks, glass towers, brownstone rows and brick lofts with water tanks.
+{
+  const rng = seedRand(1931),
+    tone = (list) => list[floor(rng() * list.length)];
+  const fits = (x, z, w, l) =>
+    surface({ x, z }).edge > 16 &&
+    [-1, 1].every((s) => [-1, 1].every((t) => surface({ x: x + (s * w) / 2, z: z + (t * l) / 2 }).edge > 1));
+  const add = (x, y, z, w, h, l, c, mat) => batch(x, y + h / 2, z, w, h, l, c, 0, mat);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 8; j++)
+      for (let a = 0; a < 4; a++)
+        for (let b = 0; b < 3; b++) {
+          const u = 0.17 + a * 0.22,
+            v = 0.24 + b * 0.26,
+            [p, q, r0, t0] = [midNode(i, j), midNode(i + 1, j), midNode(i, j + 1), midNode(i + 1, j + 1)],
+            x = (p[0] * (1 - u) + q[0] * u) * (1 - v) + (r0[0] * (1 - u) + t0[0] * u) * v,
+            z = (p[1] * (1 - u) + q[1] * u) * (1 - v) + (r0[1] * (1 - u) + t0[1] * u) * v,
+            w = 24 + rng() * 9,
+            l = 21 + rng() * 6,
+            core = Math.max(0, 1 - Math.hypot(x, z - 1700) / 520),
+            r = rng();
+          // Landmarks use a fixed, compact lot so random sizing never drops one.
+          const key = [i, j, a, b].join(),
+            fixed = ['1,3,1,1', '2,4,1,1', '2,2,0,1', '1,5,3,1', '2,3,3,1'].includes(key);
+          if (!fits(x, z, fixed ? 22 : w, fixed ? 20 : l)) continue;
+          footprints.push([x, z, w, l]);
+          const mark = ['1,3,1,1', '2,4,1,1', '2,2,0,1', '1,5,3,1', '2,3,3,1'].indexOf([i, j, a, b].join());
+          if (mark >= 0) {
+            add(x, 0, z, w + 5, 0.3, l + 5, 0x55586e);
+            if (mark === 0)
+              // Twisting glass tower.
+              for (let k = 0; k < 26; k++) batch(x, k * 8 + 4, z, 22, 7.4, 22, 0x9fe8ff, k * 0.09, facades[2]);
+            else if (mark === 1) {
+              // Wedge tower, narrow as a ship's bow.
+              for (let k = 0; k < 9; k++) add(x, 0, z - 12 + k * 3, 4 + k * 3.2, 105, 3.1, 0xf0d8b0, facades[4]);
+              for (let k = 0; k < 9; k++) add(x, 105, z - 12 + k * 3, 5 + k * 3.2, 2, 3.1, 0xd9c08a);
+            } else if (mark === 2) {
+              // Gateway: two legs joined by a sky bridge.
+              for (let s of [-1, 1]) add(x + s * 11, 0, z, 10, 170, 18, 0xffffff, facades[5]);
+              add(x, 140, z, 32, 30, 18, 0xffffff, facades[5]);
+              add(x, 170, z, 34, 2, 20, 0xff537d);
+            } else if (mark === 3) {
+              // Pyramid tower.
+              for (let k = 0; k < 16; k++) add(x, k * 9, z, 32 - k * 1.9, 9, 28 - k * 1.65, 0xffffff, facades[3]);
+              add(x, 144, z, 3, 14, 3, 0xffd24a);
+            } else {
+              // Needle with an observation disc, the tallest thing in Midtown.
+              add(x, 0, z, 9, 300, 9, 0xffffff, facades[6]);
+              for (let r2 of [0, PI / 4]) batch(x, 250, z, 26, 8, 26, 0x55f8f7, r2);
+              add(x, 300, z, 1.2, 45, 1.2, 0xff537d);
+            }
+            continue;
+          }
+          add(x, 0, z, w + 5, 0.3, l + 5, 0x34364a);
+          if (core > 0.35 && r < 0.4) {
+            let y = 0;
+            for (let [f, part] of [[1, 0.5], [0.74, 0.3], [0.48, 0.2]]) {
+              const h = (90 + core * 150) * part;
+              add(x, y, z, w * f, h, l * f, 0xffd9a8, facades[(i + a) % 2 ? 1 : 3]);
+              y += h;
+              add(x, y, z, w * f + 1, 0.8, l * f + 1, 0xd9c08a);
+            }
+            rooftop(x, y, z, w * 0.48, l * 0.48, rng() < 0.5 ? 1 : 2, 0xd9c08a);
+          } else if (core > 0.2 && r < 0.7) {
+            const h = 45 + rng() * 80 + core * 80,
+              glass = tone([0x9fe8ff, 0xb9c4ff, 0x8fffd8]);
+            add(x, 0, z, w * 0.82, h, l * 0.82, glass, facades[tone([0, 2, 5, 6])]);
+            for (let s of [-1, 1]) add(x + s * w * 0.41, 0, z, 0.5, h, 1.5, glass);
+            rooftop(x, h, z, w * 0.82, l * 0.82, tone([1, 2, 3, 5]), glass);
+          } else if (r < 0.85) {
+            for (let k = -1; k <= 1; k++) {
+              const h = 13 + rng() * 6,
+                bx = x + k * w * 0.33;
+              add(bx, 0, z, w * 0.31, h, l, tone([0x7a3b32, 0x8f5a43, 0x5e3440, 0xa8765a]));
+              add(bx, h, z, w * 0.33, 0.8, l + 1, 0x2a2230);
+              for (let s of [-1, 1]) {
+                for (let y = 4; y < h - 2; y += 4)
+                  for (let dx of [-3, 0, 3]) add(bx + dx, y, z + s * (l / 2 + 0.05), 1.5, 2.2, 0.1, rng() < 0.55 ? 0xffd58a : 0x1b2038);
+                add(bx - 3, 0, z + s * (l / 2 + 1.2), 3, 1.2, 2.4, 0x6b6470);
+              }
+            }
+          } else {
+            const h = 20 + rng() * 22;
+            add(x, 0, z, w, h, l, tone([0xd98a6a, 0xc0c4d8, 0xe0b890]), facades[tone([1, 4, 5])]);
+            rooftop(x, h, z, w, l, tone([0, 3, 4, 5]), 0x4a2a2c);
+          }
+        }
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 8; j++) {
+      const [p, q] = [midNode(i, j), midNode(i, j + 1)];
+      for (let t of [0.25, 0.55, 0.85])
+        for (let s of [-1, 1]) {
+          const x = p[0] + (q[0] - p[0]) * t + s * 14,
+            z = p[1] + (q[1] - p[1]) * t;
+          if (surface({ x, z }).edge > 1) lampPost(x, z, 0, 0xffc46a);
+        }
+    }
+  for (let i = 0; i < 5; i++)
+    for (let j = 0; j < 8; j++) {
+      const [p, q] = [midNode(i, j), midNode(i, j + 1)];
+      for (let t of [0.4, 0.7])
+        for (let s of [-1, 1]) {
+          const x = p[0] + (q[0] - p[0]) * t + s * 14.5,
+            z = p[1] + (q[1] - p[1]) * t;
+          if (surface({ x, z }).edge < 1.5) continue;
+          batch(x, 1.4, z, 0.5, 2.8, 0.5, 0x4a342a);
+          batch(x, 3.8, z, 3, 2.6, 3, 0x2f9a68, t * s);
+        }
+    }
+  // Low houses thin the city out beyond its edges.
+  for (let n = 0; n < 260; n++) {
+    const west = n % 3 === 0,
+      x = west ? -480 - rng() * 110 : -430 + rng() * 940,
+      z = west ? 1300 + rng() * 950 : 2250 + rng() * 150,
+      h = 5 + rng() * 9;
+    if (!fits(x, z, 13, 13)) continue;
+    footprints.push([x, z, 13, 13]);
+    add(x, 0, z, 13, h, 13, tone([0x7a3b32, 0x8f5a43, 0x57506c, 0xa8765a]));
+    add(x, h, z, 14, 1, 14, 0x2a2230);
+    add(x, 1.5, z - 6.6, 2.4, 2.4, 0.2, 0xffd58a);
+  }
+  // Suspension towers on the two new bridges.
+  for (let x of [-562, 582])
+    for (let s of [-1, 1]) {
+      batch(x + s * 15, 17, 1060, 2.4, 34, 2.4, 0x8792b4);
+      batch(x + s * 15, 34.5, 1060, 3.4, 1, 3.4, 0xff537d);
+    }
+}
+
 function prepareCity() {
+  coasts.forEach((c, i) => {
+    const shape = new T.Shape(curve([...c, c[0]], 60).map(([x, z]) => new T.Vector2(x, -z)));
+    const land = mesh(scene, new T.ShapeGeometry(shape), material(i === 2 ? 0x17302c : 0x101328, false), 0, i === 2 ? -0.14 : -0.9, 0);
+    land.rotation.x = -PI / 2;
+  });
+  const south = mesh(scene, planeGeo, material(0x134364, false), -623.5, -1.96, 2150);
+  south.rotation.x = -PI / 2;
+  south.scale.set(2453, 1100, 1);
+  south.layers.set(1);
   // Keep the terrain below the driving surface and out of the mirror camera.
-  const ground = mesh(scene, planeGeo, material(0x101328, false), 0, -1.96, -300);
+  const ground = mesh(scene, planeGeo, material(0x134364, false), 0, -1.96, -300);
   ground.rotation.x = -PI / 2;
   ground.position.x = -623.5;
   ground.scale.set(2453, 3800, 1);

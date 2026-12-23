@@ -77,6 +77,9 @@ eventDef(
 );
 eventDef(4, 'Cloud Nine', 'Drift', climbPath, 1, 23500, 190, '', 1300);
 eventDef(4, 'The Last Light', 'Sprint', reversePath(climbPath), 1, 50000, 300, 'Sol');
+const midPath = (...n) => rawPath(...n.map(([i, j]) => midNode(i, j)));
+eventDef(0, 'Broadway Run', 'Sprint', midPath([0, 0], [1, 2], [2, 4], [3, 6], [4, 8]), 1, 14000, 120);
+eventDef(0, 'Midtown Loop', 'Circuit', midPath([1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [2, 4], [1, 4], [1, 3], [1, 2]), 2, 16000, 130);
 
 const rivalStyles = [
   { name: 'Nova', speed: 44, corner: 0.78, accel: 7.8, color: '#ff3765', label: 'late braker' },
@@ -626,10 +629,20 @@ function driveStep(dt, input) {
   if (q.edge > -0.98 && p.x < -600) {
     // Off-road: free to roam, but the grass slows you down.
     p.x = max(-1850, p.x);
-    p.z = clamp(p.z, -1000, 940);
+    p.z = clamp(p.z, -1000, 2300);
     p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
-    p.y = 0;
-    p.pitch = 0;
+    // Dirt mounds every so often launch the car.
+    const bump = Math.hypot(((p.x % 140) + 140) % 140 - 70, ((p.z % 140) + 140) % 140 - 70) < 7;
+    if (bump && p.y <= ground(p.x, p.z) + 0.1 && p.v > 18) p.vy = p.v * 0.28;
+    p.vy = (p.vy || 0) - 24 * dt;
+    p.y += p.vy * dt;
+    const floorY = ground(p.x, p.z);
+    if (p.y <= floorY) {
+      p.vy = clamp((floorY - p.y) / max(dt, 0.001), 0, 12);
+      p.y = floorY;
+    }
+    if (inLake(p.x, p.z)) p.v = clamp(p.v, -6, 9);
+    p.pitch = atan2(p.vy, max(8, p.v)) * 0.6;
     return;
   }
   if (q.edge > -0.98) {

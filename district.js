@@ -49,7 +49,7 @@ const coastal = south(
   [0, 790],
 );
 const runway = roadStrip(
-  [point(-600, 900), point(-378, 900), point(0, 900), point(370, 900), point(600, 900)],
+  [-600, -490, -378, -252, -126, 0, 123, 246, 370, 485, 600].map((x) => point(x, 900)),
   19,
   0,
 );
@@ -188,8 +188,13 @@ for (let i = -2; i <= 2; i++)
 // Waterfront, hill estates, palms, runway lights and an observation wheel.
 batch(0, -0.57, 766, 1280, 0.7, 357, 0x222036);
 batch(0, -0.68, 963, 1390, 0.75, 104, 0xa06f5e);
-batch(0, -1.04, 1250, 1900, 1.1, 505, 0x134364);
-for (let i = 0; i < 350; i++) batch(pr(1520) - 760, -0.45, 1000 + pr(300), 2 + pr(27), 0.02, 0.13, 0x4899b8);
+batch(0, -1.04, 1058, 1900, 1.1, 121, 0x134364);
+// Bridge towers where the country road crosses the channel to Midtown.
+for (let [x, z] of [[-857, 1065], [-883, 1075]]) {
+  batch(x, 17, z, 2.4, 34, 2.4, 0x8792b4);
+  batch(x, 34.5, z, 3.4, 1, 3.4, 0xff537d);
+}
+for (let i = 0; i < 350; i++) batch(pr(1520) - 760, -0.45, 1000 + pr(115), 2 + pr(27), 0.02, 0.13, 0x4899b8);
 for (let i = -48; i <= 48; i++)
   for (let s of [-1, 1]) {
     batch(i * 12, 0.12, 900 + s * 18.87, 0.3, 0.18, 0.36, 0x71e4ff);

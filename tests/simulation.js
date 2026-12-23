@@ -10,7 +10,7 @@ function menuOff() {}
 profile.sound = false;
 setVehicle(1);
 place(home);
-assert.equal(events.length, 13);
+assert.equal(events.length, 15);
 assert.equal(lockReason(events[0]), '');
 assert.ok(lockReason(events[2]));
 assert.ok(lockReason(events[3]));

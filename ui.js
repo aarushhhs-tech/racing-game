@@ -652,6 +652,57 @@ hud.querySelectorAll('[data-hold]').forEach((b) => {
   };
   b.onlostpointercapture = () => (keys[b.dataset.hold] = 0);
 });
+function mapBounds() {
+  let pts = streets.flatMap((s) => [s.a, s.b]),
+    xs = pts.map((a) => a.x),
+    zs = pts.map((a) => a.z);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+}
+// District names sit on their own backing, drawn last so roads and markers never cross them.
+function mapLabels(ctx, xy, w) {
+  ctx.font = 'bold 11px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  [[-120, -250], [-520, 520], [430, -330], [119, 760], [-420, -1065]].forEach((q, i) => {
+    let [x, y] = xy(point(...q)),
+      half = ctx.measureText(cityNames[i]).width / 2 + 6;
+    x = max(half + 4, min(w - half - 4, x));
+    ctx.fillStyle = '#070b1ad9';
+    ctx.fillRect(x - half, y - 9, half * 2, 18);
+    ctx.fillStyle = '#dae7ff';
+    ctx.fillText(cityNames[i], x, y + 1);
+  });
+  ctx.textBaseline = 'alphabetic';
+}
+function mapLegend(ctx, w, h) {
+  let items = [
+      ['#49fcff', 'Race'],
+      ['#ff537d', 'Boss'],
+      ['#80879d', 'Locked'],
+      ['#71ff76', 'Kai Works'],
+      ['#ffffff', 'Home'],
+      ['#ff4fd8', 'Orb'],
+      ['#ffd23f', 'Camera'],
+    ],
+    x = 16,
+    y = h - 30;
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'left';
+  for (let [color, name] of items) {
+    let width = ctx.measureText(name).width + 24;
+    if (x + width > w - 8) {
+      x = 16;
+      y += 16;
+    }
+    ctx.beginPath();
+    ctx.arc(x + 3, y - 3, 3.5, 0, TAU);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.fillStyle = '#aab8dc';
+    ctx.fillText(name, x + 11, y);
+    x += width;
+  }
+}
 function drawMap(small) {
   let el = $(small ? 'miniMap' : 'mapCanvas');
   if (!el) return;
@@ -665,10 +716,18 @@ function drawMap(small) {
   }
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 2350, (h - 54) / 2290);
-  let cx = small ? p.x : -530,
-    cz = small ? p.z : -174;
-  const xy = (a) => [w * 0.5 + (a.x - cx) * scale, h * 0.5 + (a.z - cz) * scale];
+  // The full map frames every road, leaving room for the header and legend.
+  let key = !small && h > 315,
+    top = small ? 0 : key ? 48 : 36,
+    foot_ = small ? 0 : key ? 52 : 10,
+    b = small ? null : mapBounds(),
+    scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 32) / (b.x1 - b.x0), (h - top - foot_) / (b.z1 - b.z0)),
+    // Markers shrink with the map so a phone does not turn into a pile of dots.
+    k = small ? 1 : max(0.5, min(1, w / 600));
+  let cx = small ? p.x : (b.x0 + b.x1) / 2,
+    cz = small ? p.z : (b.z0 + b.z1) / 2,
+    midY = small ? h * 0.5 : top + (h - top - foot_) / 2;
+  const xy = (a) => [w * 0.5 + (a.x - cx) * scale, midY + (a.z - cz) * scale];
   if (small) {
     ctx.fillStyle = '#080e20eb';
     ctx.fillRect(0, 0, w, h);
@@ -690,7 +749,7 @@ function drawMap(small) {
   }
   function dot(p, r, color) {
     ctx.beginPath();
-    ctx.arc(...xy(p), r, 0, TAU);
+    ctx.arc(...xy(p), r * k, 0, TAU);
     ctx.fillStyle = color;
     ctx.fill();
   }
@@ -703,6 +762,33 @@ function drawMap(small) {
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   });
+  if (!small) {
+    ctx.fillStyle = '#0c2c48';
+    ctx.fillRect(0, 0, w, h);
+  }
+  coasts.forEach((c, i) => {
+    ctx.beginPath();
+    for (let [x, z] of curve([...c, c[0]], 60)) ctx.lineTo(...xy({ x, z }));
+    ctx.fillStyle = i === 2 ? '#14291f' : '#111730';
+    ctx.fill();
+  });
+  for (let [list, color] of [[forests, '#1c4a3c'], [hills, '#2b4d3a'], [lakes, '#1d6688']])
+    for (let o of list) {
+      ctx.beginPath();
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * TAU,
+          r = list === lakes ? shore(o, a) : o.r;
+        ctx.lineTo(...xy({ x: o.x + cos(a) * r, z: o.z + sin(a) * r }));
+      }
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+  ctx.fillStyle = '#3a4570';
+  for (let [x, z, bw, bl] of footprints) {
+    if (small && abs(x - p.x) + abs(z - p.z) > 660) continue;
+    let [u, v] = xy({ x, z });
+    ctx.fillRect(u - (bw * scale) / 2, v - (bl * scale) / 2, max(1, bw * scale), max(1, bl * scale));
+  }
   for (let a of streets)
     if (!small || abs(a.a.x - p.x) + abs(a.a.z - p.z) <= 660)
       line([a.a, a.b], '#02040c', max(1.8, scale * a.width * 1.7) + 3);
@@ -716,24 +802,8 @@ function drawMap(small) {
   }
   if (!small) {
     mapHits = [];
-    line(events[selected].route.points, '#d3ff44', 4);
-    if (h > 315)
-      for (let i = 0; i < 5; i++) {
-        let q = [
-          [-120, -105],
-          [-427, 372],
-          [363, -230],
-          [119, 621],
-          [-169, -1065],
-        ][i];
-        ctx.fillStyle = '#dae7ff';
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 11px monospace';
-        ctx.strokeStyle = '#050814';
-        ctx.lineWidth = 4;
-        ctx.strokeText(cityNames[i], ...xy(point(...q)));
-        ctx.fillText(cityNames[i], ...xy(point(...q)));
-      }
+    line(events[selected].route.points, '#05070f', 7 * k);
+    line(events[selected].route.points, '#d3ff44', 4 * k);
   } else if (race) {
     let q = race.e.route;
     line(q.points, '#3ef5ed', 3);
@@ -758,6 +828,7 @@ function drawMap(small) {
   ctx.save();
   ctx.translate(...xy(p));
   ctx.rotate(p.yaw);
+  ctx.scale(k, k);
   ctx.fillStyle = '#e1ff4c';
   ctx.beginPath();
   ctx.moveTo(0, -10);
@@ -782,6 +853,10 @@ function drawMap(small) {
     ctx.fillText('N', x, y);
     ctx.textBaseline = 'alphabetic';
   }
+  if (key) {
+    mapLabels(ctx, xy, w);
+    mapLegend(ctx, w, h);
+  }
 }
 function write(id, html) {
   let el = $(id);
@@ -798,7 +873,7 @@ function hudUpdate() {
     u = gamepadActive;
   let card =
     '<small class=cyan>' +
-    (p.x < -600 ? 'Outback' : p.y < -6 ? 'B1 • Car meet' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
+    (p.x < -600 ? 'Outback' : p.y < -6 ? 'B1 • Car meet' : p.z > 1120 ? 'Midtown' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
     '</small>';
   hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion || ext.activeJob?.());
   if (race) {
