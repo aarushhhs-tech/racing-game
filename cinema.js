@@ -604,6 +604,7 @@
     };
     showButtons(
       '<span class="chip">DRONE　/　WASD • Q/E HEIGHT • DRAG • SCROLL</span>' +
+        (!foot&&!race&&abs(player.v)<1 ? tool('hood','Engine')+tool('doors','Doors')+tool('boot','Trunk'):'')+
         tool('shot', 'Save PNG') +
         tool('skip', 'Exit'),
     );
@@ -656,6 +657,20 @@
   panel.onclick = (e) => {
     const k = e.target.dataset.film;
     if (k === 'skip') skip();
+    else if(mode!=='watch'&&state==='photo'&&['hood','doors','boot'].includes(k)){
+      const index=['doors','hood','boot'].indexOf(k);
+      ext.inspect(index);
+      const angle=player.yaw+[1.16,PI-.46,.52][index];
+      const d=index===0?5.2:3.68;
+      const along=[0,1.28,-1.3][index];
+      view.x=player.x-sin(angle)*d;
+      view.z=player.z+cos(angle)*d;
+      view.y=player.y+(index===0?1.65:2.54);
+      const target={x:player.x+sin(player.yaw)*along,z:player.z-cos(player.yaw)*along};
+      view.yaw=angleTo(view,target);
+      view.pitch=atan2(player.y+.87-view.y,dist(target,view));
+      view.fov=index===0?47:39;
+    }
     else if (k === 'rate') {
       rate = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : rate === 0.25 ? 2 : 1;
       e.target.textContent = rate + '×';

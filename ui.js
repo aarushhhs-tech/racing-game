@@ -849,7 +849,7 @@ function hudUpdate() {
     (p.x < -600
       ? p.x < -1000 && p.z > 1200
         ? 'Mesa Park'
-        : 'Outback'
+        : p.x < -1720 && abs(p.z-200)<215 ? 'Westline' : 'Outback'
       : p.y < -6
         ? 'B1 • Car meet'
         : p.z > 1120

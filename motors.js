@@ -138,6 +138,11 @@
       g.restore();
     }
   }
+  ext.inspect=(index)=>{
+    panels.fill(false);
+    panels[index]=true;
+    pose(car,player,1);
+  };
   const oldKey = ext.key;
   ext.key = (code) => {
     if (state === 'drive' && !foot) {
