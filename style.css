@@ -940,3 +940,26 @@ kbd {
     bottom: 23%;
   }
 }
+
+/* Shared type system. Keep tabular instrument digits steady as speed changes. */
+:root{--ui:'Space Grotesk',system-ui,sans-serif;--display:'Barlow Condensed','Arial Narrow',sans-serif}
+body,button,input,select,textarea,#menu button,#menu .row,#menu .eyebrow,#menu small,#menu .chip,#menu .numbers,#hud small,#hud .mini,#toast,#loading{
+ font-family:var(--ui);font-variant-numeric:tabular-nums
+}
+#menu h1,#menu h2,#menu h3,#menu .brand,#menu .big,#menu .caption strong,#hud #speed,#hud #gear,#hud #count,#menu .nav .primary,#menu .subtitle{
+ font-family:var(--display);font-weight:700;letter-spacing:.012em;transform:none;font-style:normal
+}
+#menu .nav .primary{font-size:clamp(17px,2.3vh,22px);letter-spacing:.05em}
+#menu .brand{font-size:min(10.2vw,13.7vh);letter-spacing:-.035em;line-height:.81;transform:skew(-9deg);transform-origin:left}
+#menu .subtitle{letter-spacing:.36em}
+#menu .nav button{font-weight:700}
+#menu small,#hud small{letter-spacing:.045em}
+#menu .eyebrow{font-weight:700;letter-spacing:.13em}
+#hud #speed{font-size:clamp(42px,6.5vh,64px);line-height:.9;font-variant-numeric:tabular-nums}
+#hud #gear{font-size:23px}
+@media(max-height:530px),(max-width:640px){
+ #menu .brand{font-size:min(13vw,11vh)}
+ #menu .nav .primary{font-size:16px}
+ #hud #speed{font-size:36px}
+ #menu .subtitle{letter-spacing:.24em}
+}

@@ -2,6 +2,12 @@
 
 Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
 
+## Driving and graphics
+
+Choose **Settings & controls → Chase camera**. Smooth is the default. Tight follows turns faster and Relaxed gives the car more room to rotate before the view catches up. Press C to switch views. High graphics enables multisampling when supported. Lower graphics reuse the reflection image between updates.
+
+The game uses Space Grotesk and Barlow Condensed. Both fonts and their SIL Open Font Licenses are embedded in fonts.css.
+
 ## The core and Mesa Park
 
 Press **M → Core** to see the rebuilt downtown. The bronze avenues join the original streets at angles. Use Places to route to Beacon Deck, Meridian Arts Hall, Juniper Gardens or Solstice Arena. These are exterior landmarks. The street plan draws on the angled districts and street grid in the [Visit Dallas map](https://visit-dallas.s3.amazonaws.com/images/PDFs/2024-Downtown-Dallas-Map.pdf).

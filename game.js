@@ -166,6 +166,7 @@ function place(p, yaw = p.yaw || 0) {
     brake: false,
   });
   focusYaw = yaw;
+  resetRig();
   hitWait = 0.8;
   shake = 0;
   car.visible = true;
@@ -625,14 +626,26 @@ function driveStep(dt, input) {
   v = Math.sign(v) * max(0, abs(v) - drag * dt);
   p.v = clamp(v, -13, stats.maxV + 16);
   p.load = approach(p.load || 0, clamp((p.v - vPrev) / dt, -27, 27) * 0.002, 8, dt);
-  p.steer = approach(p.steer, turn, drift ? 6 : 10, dt);
+  // Let small stick movements trim a line without reducing full steering lock.
+  const flowing = race?.e.type !== 'Highway';
+  const command = flowing ? turn * (0.82 + 0.18 * abs(turn)) : turn;
+  const release = abs(command) < abs(p.steer) || command * p.steer < 0;
+  p.steer = approach(
+    p.steer,
+    command,
+    !flowing ? (drift ? 6 : 10) : drift ? 7.4 : release ? 13 : mix(11.5, 9.4, clamp(speed / 56, 0, 1)),
+    dt,
+  );
   let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip * feel.grip;
   if (gearbox && !manual) steerRate *= 0.4;
   let steering = p.steer * clamp(v / 6, -1, 1);
-  p.yaw = delta(p.yaw + steering * (drift ? max(1.72, steerRate * 1.37) : steerRate) * dt);
+  const yawRate = steering * (drift ? max(1.72, steerRate * 1.37) : steerRate);
+  p.yaw = delta(p.yaw + yawRate * dt);
   p.drift = approach(
     p.drift,
-    (drift ? 0.57 : 0.048) * p.steer * (profile.weather === 2 ? 1.13 : 1),
+    (drift ? 0.57 : !flowing ? 0.048 : mix(0.04, 0.062, clamp(speed / 42, 0, 1))) *
+      p.steer *
+      (profile.weather === 2 ? 1.13 : 1),
     drift ? 4.4 : 6.5,
     dt,
   );
@@ -702,13 +715,36 @@ function walkStep(dt, input) {
   if ((q.edge < 2.2 || (next.x < -600 && next.x > -1840 && abs(next.z) < 925)) && dist(player, next) > 1.06)
     Object.assign(foot, next, { y: q.edge > 2.2 ? 0 : q.y });
 }
+// Closed form damped spring. The camera follows travel direction independently of steering.
+let rig = {};
+function resetRig() {
+  rig = {};
+}
 function updateView(dt) {
   let p = driverPos(),
-    ratio = abs(p.v) / stats.maxV,
+    ratio = clamp(abs(p.v) / stats.maxV, 0, 1.3),
     first = profile.camera === 2 && !foot && !explosion;
-  let target = p.yaw - (p.drift || 0) * 0.65;
-  focusYaw += delta(target - focusYaw) * (1 - Math.exp(-dt * (first ? 16 : 7)));
-  let yaw = first ? p.yaw : focusYaw;
+  const chase = !first && !foot && !explosion,
+    mode = foot ? 'walk' : explosion ? 'wreck' : profile.camera;
+  const target = p.yaw - (p.drift || 0) * 0.83;
+  if (rig.mode !== mode || rig.owner !== p || hypot(p.x - rig.x, p.z - rig.z) > 18) {
+    rig = { mode, owner: p, velocity: 0, pitch: p.pitch || 0, lift: p.y, back: Infinity };
+    focusYaw = target;
+  }
+  rig.x = p.x;
+  rig.z = p.z;
+  const freq = chase ? [9.6, 15, 7.4][profile.follow || 0] + min(4, ratio * 4) : 19;
+  const err = delta(focusYaw - target),
+    b = rig.velocity + freq * err,
+    decay = Math.exp(-freq * dt);
+  rig.velocity = (rig.velocity - freq * b * dt) * decay;
+  focusYaw = delta(target + clamp((err + b * dt) * decay, -0.62, 0.62));
+  const yaw = first ? p.yaw : focusYaw;
+  const aim = yaw + (chase ? 0.26 * delta(target - yaw) : 0);
+  rig.pitch = approach(rig.pitch, p.pitch || 0, 10, dt);
+  rig.lift = approach(rig.lift, p.y, 16, dt);
+  const altitude = first ? p.y : clamp(rig.lift, p.y - 0.28, p.y + 0.32);
+  const pitch = first ? p.pitch || 0 : rig.pitch;
   let back = explosion ? 11 : foot ? 4.9 : [7.75, 10.5, -0.87][profile.camera],
     height = explosion ? 4.7 : foot ? 2.65 : [3, 5.45, 1.35][profile.camera];
   let look = foot ? 5 : first ? 25 : 12 + ratio * 6;
@@ -716,23 +752,32 @@ function updateView(dt) {
   back += vista * 4.1;
   height += vista * 4.7;
   look += vista * 9;
-  // Pull the camera in around corners instead of passing through a facade.
-  while (
-    back > 2.5 &&
-    p.x > -600 &&
-    surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3
-  )
-    back -= 0.6;
-  let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
+  // Retract immediately for obstructions, then ease back out. Bisect to avoid step jitter.
+  if (back > 2.5 && p.x > -600) {
+    const blocked = (d) => surface({ x: p.x - sin(yaw) * d, z: p.z + cos(yaw) * d }).edge > 1.3;
+    if (blocked(back)) {
+      let lo = 2.5,
+        hi = back;
+      for (let i = 0; i < 7; i++) {
+        let mid = (lo + hi) / 2;
+        if (blocked(mid)) hi = mid;
+        else lo = mid;
+      }
+      back = lo;
+    }
+  }
+  rig.back = back < rig.back ? back : approach(rig.back, back, 4.8, dt);
+  back = rig.back;
+  let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.023 : 0)) * ((Math.random() - 0.5) * 2);
   cam.position.set(
     p.x - sin(yaw) * back + jiggle,
-    p.y + height - back * (p.pitch || 0) + jiggle * 0.52,
+    altitude + height - back * pitch + jiggle * 0.52,
     p.z + cos(yaw) * back,
   );
   lookPoint.set(
-    p.x + sin(yaw) * look,
-    p.y + (foot ? 1.25 : first ? 1.35 : 0.42) + look * (p.pitch || 0),
-    p.z - cos(yaw) * look,
+    p.x + sin(aim) * look,
+    altitude + (foot ? 1.25 : first ? 1.35 : 0.42) + look * pitch,
+    p.z - cos(aim) * look,
   );
   cam.fov = approach(cam.fov, (foot ? 63 : 62 + ratio * 11) + (p.boost ? 13 : 0) + (W < H ? 13 : 0), 6, dt);
   cam.updateProjectionMatrix();

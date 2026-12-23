@@ -301,6 +301,8 @@ function preferences() {
     'Settings',
     '<label class=row>Graphics<select id=quality>' +
       selectOptions(qualities, profile.quality) +
+      '</select></label><label class=row>Chase camera<select id=follow>' +
+      selectOptions(['Smooth', 'Tight', 'Relaxed'], profile.follow || 0) +
       '</select></label><label class=row>Weather<select id=weather>' +
       selectOptions(weatherNames, profile.weather) +
       '</select></label>' +
@@ -605,7 +607,7 @@ function changeSetting(t) {
     return;
   }
   if (ext.setting?.(t)) return;
-  if (['quality', 'weather', 'sky', 'traffic'].includes(t.id)) {
+  if (['quality', 'weather', 'sky', 'traffic', 'follow'].includes(t.id)) {
     profile[t.id] = +t.value;
     save();
     resize();

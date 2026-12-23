@@ -7,15 +7,25 @@
   const things = [];
   const rng = seedRand(31);
   streets
-    .filter((s) => s.width > 7 && s.len > 30)
+    .filter((s) => s.width > 7 && s.len > 30 && s.id < 3 && !s.a.y && !s.b.y)
     .forEach((s, i) => {
-      const person = i % 4 !== 0,
+      const person = s.id !== 2 || i % 2 !== 0,
         t = 0.2 + rng() * 0.6,
         side = rng() < 0.5 ? -1 : 1,
-        off = person ? s.width - 0.4 : s.width - 2.2,
+        off = s.width + 1.45,
         x = s.a.x + (s.b.x - s.a.x) * t + Math.cos(s.heading) * off * side,
         z = s.a.z + (s.b.z - s.a.z) * t + Math.sin(s.heading) * off * side,
         y = s.a.y + (s.b.y - s.a.y) * t;
+      // Keep the whole walk on dry pavement, clear of corners and posts.
+      for (let d = person ? -7 : 0; d <= (person ? 7 : 0); d++) {
+        const p = { x: x - Math.sin(s.heading) * d, z: z + Math.cos(s.heading) * d };
+        if (
+          !vacantCurb(p.x, p.z) ||
+          roadLights.some((a) => dist(a, p) < 1) ||
+          signals.some((a) => dist(a.post, p) < 1)
+        )
+          return;
+      }
       const g = new T.Group();
       if (person) {
         box(g, 0, 0.55, 0, 0.45, 1.1, 0.3, 0x222a4a);

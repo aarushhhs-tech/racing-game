@@ -85,22 +85,49 @@ function initLife() {
         z = j * 140;
       for (let axis = 0; axis < 2; axis++)
         for (let s of [-1, 1]) {
-          let a = axis ? x + s * 10 : x + s * 9.7,
-            b = axis ? z - s * 9.7 : z + s * 10;
-          batch(a, 3.35, b, 0.16, 6.7, 0.16, 0x46526d);
-          batch(
-            a - (axis ? 0 : s * 3.76),
-            6.6,
-            b + (axis ? s * 3.76 : 0),
-            axis ? 0.22 : 7.75,
-            0.21,
-            axis ? 7.75 : 0.22,
-            0x516680,
-          );
-          let px = a - (axis ? 0 : s * 7.05),
-            pz = b + (axis ? s * 7.05 : 0);
-          batch(px, 6.04, pz, axis ? 0.48 : 2.63, 0.99, axis ? 2.63 : 0.48, 0x090b16);
-          signals.push({ x: px, z: pz, i, j, s, axis });
+          // Look upstream along the actual approach, including curved blocks.
+          const di = axis ? -s : 0,
+            dj = axis ? 0 : s;
+          if (abs(i + di) > 3 || abs(j + dj) > 3) continue;
+          let points = coreLink(!!axis, x + min(di, 0) * 140, z + min(dj, 0) * 140);
+          if (di + dj < 0) points.reverse();
+          const path = pathLen(points);
+          // Follow the lane tangent so paint and stop lines match skew intersections.
+          const span = min(10, surface(along(path, 19)).e.width - 1);
+          for (let n = -Math.floor(span / 1.55); n <= Math.floor(span / 1.55); n++) {
+            const paint = along(path, 12, n * 1.55);
+            batch(paint.x, 0.048, paint.z, 0.72, 0.024, 2.2, 0x898da1, -paint.yaw);
+          }
+          const bar = along(path, 14, -span * 0.52);
+          batch(bar.x, 0.053, bar.z, span, 0.018, 0.3, 0xbbc1ce, -bar.yaw);
+          let post, head, dir;
+          for (let setback of [17, 21, 25, 29, 19, 23, 27, 31, 33, 35]) {
+            const at = along(path, setback),
+              q = surface(at);
+            for (let sign of [-1, 1]) {
+              const p = along(path, setback, sign * (q.e.width + 1));
+              if (
+                !vacantCurb(p.x, p.z) ||
+                signals.some((a) => dist(a.post, p) < 1.4) ||
+                roadLights.some((a) => dist(a, p) < 1)
+              )
+                continue;
+              post = p;
+              head = along(path, setback, -min(6, q.e.width * 0.56));
+              dir = at.yaw;
+              break;
+            }
+            if (post) break;
+          }
+          if (!post) continue;
+          const length = dist(post, head);
+          batch(post.x, 0.42, post.z, 0.4, 0.84, 0.4, 0x28324b);
+          batch(post.x, 3.6, post.z, 0.18, 7.2, 0.18, 0x576582);
+          batch((head.x + post.x) / 2, 7.14, (head.z + post.z) / 2, length + 0.2, 0.23, 0.23, 0x67748e, -dir);
+          batch(head.x, 6.14, head.z, 0.88, 2.04, 0.52, 0x101322, -dir);
+          const dx = sin(dir),
+            dz = -cos(dir);
+          signals.push({ x: head.x + 0.29 * dx, z: head.z + 0.29 * dz, i, j, s, axis, post, dx, dz });
         }
       for (let k = 0; k < 15; k++)
         citizens.push({
@@ -421,20 +448,22 @@ propMesh.frustumCulled = false;
 scene.add(propMesh);
 let props = [];
 const makeProps = () =>
-  signals.flatMap((s, n) =>
-    n % 3
-      ? []
-      : [0, 1, 2].map((i) => ({
-          x: s.x + 1.2 + i * 0.9,
-          z: s.z + 1.2,
-          y: 0.45,
-          vx: 0,
-          vy: 0,
-          vz: 0,
-          spin: 0,
-          gone: 0,
-        })),
-  );
+  signals
+    .flatMap((s, n) =>
+      n % 3
+        ? []
+        : [0, 1, 2].map((i) => ({
+            x: s.post.x + s.dx * (i + 1) * 1.05,
+            z: s.post.z + s.dz * (i + 1) * 1.05,
+            y: 0.45,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            spin: 0,
+            gone: 0,
+          })),
+    )
+    .filter((p) => vacantCurb(p.x, p.z));
 const beamMat = new T.MeshBasicMaterial({
   color: 0x6f8cff,
   transparent: true,
@@ -527,8 +556,10 @@ function makeMetro() {
     }
     if (x % 140 === 0 || abs(x) === 350 || abs(x) === 490) continue;
     if (abs(x) > 420 || abs(x) < 290) {
-      batch(x, 6.7, 10.95, 1, 13.4, 1, 0x404260);
-      batch(x, 12.87, 4.25, 1.09, 0.99, 14.75, 0x424565);
+      const curb = [16, -16, 19, -19, 23, -23].find((z) => vacantCurb(x, z));
+      if (!curb) continue;
+      batch(x, 6.7, curb, 1, 13.4, 1, 0x404260);
+      batch(x, 13.02, curb / 2, 1.09, 0.99, abs(curb) + 1, 0x424565);
     }
   }
   let train = new T.InstancedMesh(cubeGeo, unlit, 132);
@@ -549,25 +580,54 @@ function makeMetro() {
   return train;
 }
 const nightTrain = makeMetro();
-
+// A single instanced layer adds local pools of light without shadow maps or a light per pole.
+const pools = new T.InstancedMesh(
+  planeGeo,
+  new T.MeshBasicMaterial({
+    map: softDot,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  }),
+  96,
+);
+pools.frustumCulled = false;
+pools.layers.set(1);
+pools.instanceMatrix.setUsage(T.DynamicDrawUsage);
+scene.add(pools);
+function streetLighting(view) {
+  pools.count = 0;
+  pools.material.opacity = profile.sky === 2 ? 0.045 : 0.24;
+  for (const p of roadLights) {
+    if (hypot(view.x - p.u, view.z - p.v) > [80, 115, 150][profile.quality] || pools.count >= 96) continue;
+    dummy.position.set(p.u, p.y + 0.065, p.v);
+    dummy.rotation.set(-PI / 2, 0, 0);
+    dummy.scale.set(14, 14, 1);
+    dummy.updateMatrix();
+    pools.setMatrixAt(pools.count, dummy.matrix);
+    pools.setColorAt(pools.count++, tempColor.set(p.hue));
+  }
+  pools.instanceMatrix.needsUpdate = true;
+  if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
+}
 function animateCity(dt) {
   nightTrain.position.x = ((worldTime * 39 + 580) % 1620) - 760;
   let p = driverPos(),
     view = cam.position;
+  streetLighting(view);
   lightMesh.count = peopleMesh.count = 0;
   for (let a of signals) {
     if (dist(view, a) > 160) continue;
     let active = lightState(a.i, a.j, a.axis);
     for (let i = 0; i < 3; i++) {
-      let n = (i - 1) * a.s * 0.78;
       stampObject(
         lightMesh,
-        a.x + (a.axis ? -0.26 * a.s : n),
-        6.03,
-        a.z + (a.axis ? -n : -0.26 * a.s),
-        1,
-        1,
-        1,
+        a.x,
+        6.77 - i * 0.63,
+        a.z,
+        0.87,
+        0.87,
+        0.87,
         i === active ? [0xff1946, 0xffbe31, 0x05ff9c][i] : 0x1c243e,
       );
     }

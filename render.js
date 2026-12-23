@@ -111,6 +111,7 @@ let mainRT = new T.WebGLRenderTarget(8, 8),
 const wet = new T.ShaderMaterial({
   uniforms: {
     reflection: { value: reflectRT.texture },
+    mirrorVP: { value: new T.Matrix4() },
     time: { value: 0 },
     wetness: { value: 0.58 },
     useMirror: { value: 1 },
@@ -123,19 +124,23 @@ const wet = new T.ShaderMaterial({
   side: T.DoubleSide,
   vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
   fragmentShader: `
- varying vec3 wp; uniform sampler2D reflection; uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
  void main(){
- vec2 uv=gl_FragCoord.xy/size;uv.y=1.-uv.y;
+ // Use the actual reflected view from the last refresh, even on skipped frames.
+ vec4 reflected=mirrorVP*vec4(wp,1.);
+ vec2 uv=reflected.xy/max(.001,reflected.w)*.5+.5;
+ vec2 border=min(uv,1.-uv);
+ float valid=smoothstep(.0,.06,min(border.x,border.y));
  float d=distance(wp,cameraPosition);
- float grain=hash(floor(wp.xz*19.));
+ float grain=mix(hash(floor(wp.xz*19.)),.5,smoothstep(14.,74.,d));
  float ripple=sin(wp.x*2.7+wp.z*1.87)*sin(wp.z*13.12+time*.4);
  vec2 e=vec2((grain-.5)*.006,ripple*.007+(grain-.5)*.04);
  vec3 mirror=texture2D(reflection,uv+e).rgb*.48+texture2D(reflection,uv-e*.7).rgb*.32+texture2D(reflection,uv+e*1.7).rgb*.2;
  float puddle=.68+.25*sin(wp.x*1.72+sin(wp.z*1.3))+.05*ripple;
  vec3 road=vec3(.013,.017,.036)*(.7+grain*.65);
  float fresnel=clamp(1.-abs(cameraPosition.y-wp.y)/max(.1,d),.0,1.);
- road+=mirror*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
+ road+=mirror*valid*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
  road+=vec3(.006,.012,.034)*pow(abs(sin(wp.x*.54+wp.z*.14)),8.);
  vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
  road+=vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
@@ -181,7 +186,7 @@ const finishPass = new T.ShaderMaterial({
  vec3 b=texture2D(glow,tex).rgb*.1;
  for(int j=0;j<12;j++){float a=float(j)*2.4;vec2 e=vec2(cos(a),sin(a))*px;
  b+=texture2D(glow,tex+e*(1.+float(j)*.44)).rgb*.076;}
- c+=strength*b*.98;
+ c+=strength*b*.68;
  // colour fringing and speed streaks at the edges
  float rush=clamp(velocity,0.,1.)*smoothstep(.2,.65,edge);
  c.r=mix(c.r,texture2D(source,uv+off*.018).r,rush);
@@ -192,7 +197,7 @@ const finishPass = new T.ShaderMaterial({
  float lum=dot(c,vec3(.3,.59,.11));
  c*=mix(vec3(.92,1.,1.14),vec3(1.09,1.,.94),smoothstep(.02,.4,lum));
  c+=vec3(.05,.07,.13)*flash+drop*vec3(.025,.035,.06);
- c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.16),0.);
+ c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08),0.);
  c*=1.06-smoothstep(.26,.75,edge)*.4;
  gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(.475)),1.);}`,
 });
@@ -213,6 +218,12 @@ function resize() {
   let w = round(W * ratio),
     h = round(H * ratio);
   renderer.setSize(w, h, false);
+  const samples =
+    q === 2 && renderer.capabilities?.isWebGL2 ? Math.min(4, renderer.capabilities.maxSamples) : 0;
+  if (mainRT.samples !== samples) {
+    mainRT.dispose();
+    mainRT.samples = samples;
+  }
   mainRT.setSize(w, h);
   reflectRT.setSize(round(w * 0.5), round(h * 0.5));
   bloomRT.setSize(round(w * 0.25), round(h * 0.25));
@@ -256,7 +267,10 @@ function render(viewCar, blur = 0) {
   skyDome.position.copy(cam.position);
   let mirrored = cam.position.y < 16;
   u.useMirror.value = mirrored ? 1 : 0;
-  if (mirrored && frameNum % [4, 2, 1][q] === 0) {
+  if (
+    mirrored &&
+    (frameNum % [4, 2, 1][q] === 0 || cam.position.distanceToSquared(mirrorCam.position) > 900)
+  ) {
     mirrorCam.copy(cam);
     mirrorCam.layers.set(0);
     const roadY = min(0, viewCar.position.y);
@@ -264,6 +278,7 @@ function render(viewCar, blur = 0) {
     mirrorCam.lookAt(lookPoint.x, roadY * 2 - lookPoint.y, lookPoint.z);
     renderer.setRenderTarget(reflectRT);
     renderer.render(scene, mirrorCam);
+    u.mirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse);
   }
   renderer.setRenderTarget(mainRT);
   renderer.render(scene, cam);

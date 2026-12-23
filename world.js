@@ -317,13 +317,32 @@ const ads = [
   'SORA',
   'MIDCITY',
 ];
-function lampPost(x, z, y = 0, hue = 0xb1dcff, height = 7) {
-  batch(x, y + height / 2, z, 0.11, height, 0.11, 0x384267);
-  batch(x, y + height, z, 0.71, 0.18, 0.51, hue);
-  batch(x, y + height * 0.52, z, 0.14, 1.45, 0.14, hue);
-  let tint = neon[abs(floor(x * 0.13 + z * 0.07)) % neon.length];
-  batch(x + 0.42, y + height * 0.72, z, 0.68, 2.1, 0.06, tint);
-  batch(x, y + 0.16, z, 1.5, 0.05, 1.5, tint);
+// Resolve fixture anchors after every road has been laid, including the mountain and track.
+const requestedLights=[],roadLights=[];
+function lampPost(x,z,y=0,hue=0xb1dcff,height=7){
+  requestedLights.push({x,z,y,hue,height});
+}
+function vacantCurb(x,z){
+  return surface({x,z}).edge>.42 &&
+    !footprints.some(([u,v,w,l])=>abs(x-u)<w/2+.44&&abs(z-v)<l/2+.44);
+}
+function installLamps(){
+  for(let a of requestedLights){
+    const q=surface(a);
+    if(q.d<.1||q.edge>9||abs(q.y-a.y)>2)continue;
+    let nx=(q.x-a.x)/q.d,nz=(q.z-a.z)/q.d;
+    const shift=max(0,.85-q.edge);
+    const x=a.x-nx*shift,z=a.z-nz*shift,y=q.y,h=a.height;
+    if(!vacantCurb(x,z)||roadLights.some(p=>hypot(x-p.x,z-p.z)<12))continue;
+    const reach=min(2.9,h*.32),yaw=atan2(nx,nz);
+    batch(x,y+.38,z,.38,.76,.38,0x212a42);
+    batch(x,y+h/2,z,.14,h,.14,0x556584);
+    batch(x+nx*reach/2,y+h,z+nz*reach/2,.16,.17,reach+.15,0x69748f,yaw);
+    const u=x+nx*reach,v=z+nz*reach;
+    batch(u,y+h,v,.68,.21,1.23,0x212b41,yaw);
+    batch(u,y+h-.13,v,.55,.085,1.04,a.hue,yaw);
+    roadLights.push({x,z,y,u:u+nx*1.5,v:v+nz*1.5,hue:a.hue});
+  }
 }
 function building(x, z, w, l, h, id) {
   let warm = id === 1 || id === 2,
@@ -409,11 +428,6 @@ function downtown() {
         if(surface(p).edge>.4)lampPost(p.x,p.z)
        }
       }
-      for (let k = -5; k <= 5; k++)
-        for (let s of [-1, 1]) {
-          batch(x + 1.58 * k, 0.028, z + s * 12, 0.81, 0.034, 2.25, 0x8d95b2);
-          batch(x + s * 12, 0.028, z + 1.58 * k, 2.25, 0.034, 0.81, 0x8d95b2);
-        }
     }
   sign(-12.9, 4, 34, PI / 2, 20, 4.6, 'HOME    ///    GARAGE', '#13112e', '#b7ff43');
   sign(140, 5, -14, 0, 26, 5.65, 'KAI   /   WORKS', '#111328', '#64ff9e');
@@ -1173,6 +1187,7 @@ function prepareCity() {
     batch(x, h * 0.5, z, 22 + rand() * 30, h, 35, 0x767a95, 0, coldFacades);
     batch(x, h, z, 19, 0.7, 35, pick(neon));
   }
+  installLamps();
   flushWorld();
 }
 const mesaCircuit=buildSpeedway();

@@ -124,8 +124,99 @@ function skin(rows) {
   g.computeVertexNormals();
   return g;
 }
-function bodyMesh(shape) {
-  if (bodyCache.has(shape)) return bodyCache.get(shape);
+// Keep each model's shell and glass together. A custom build inherits its selected body.
+const editions = {
+  'Sora GT': [1.015, 0.98, -0.07, 1],
+  'Kairo S1': [1, 1, 0, 2],
+  'Vandal 52': [1.035, 1.04, 0.03, 3],
+  'Pico RS': [0.98, 1, 0, 4],
+  'Alto XR': [1.04, 1.04, 0.045, 5],
+  'Ferro XT': [1.03, 1.06, 0, 6],
+  'Nami RX': [0.948, 1.034, -0.088, 7],
+  'Aster LM': [1.046, 1.05, -0.05, 8],
+  'Volt Zero': [1.04, 1, 0.055, 9],
+  'Brava 3': [1, 1, 0, 10],
+  'Brava CS': [1.035, 1.04, -0.068, 11],
+  'Rhein R': [0.97, 1, -0.13, 12],
+  'Furia LX': [0.976, 1.04, 0.035, 13],
+  'Vela 12': [1.072, 1.01, -0.018, 14],
+  'Sora X': [0.963, 1.057, 0.09, 15],
+};
+const lensRing = new T.TorusGeometry(0.081, 0.018, 6, 18);
+function modelTrim(obj, id, front, back, paint, tails, detail) {
+  const [f, w, h] = front,
+    [r, b, t] = back;
+  const dark = 0x090e19,
+    white = material(0xcbf7ff, false);
+  const kind = [0, 1, 2, 3, 4, 4, 3, 1, 2, 0, 2, 3, 1, 1, 0, 4][id];
+  for (let side of [-1, 1]) {
+    const x = side * b * 0.64,
+      y = t - 0.103;
+    if (kind === 1) {
+      for (let k of [-1, 1]) {
+        let led = mesh(obj, lensRing, tails, x + k * 0.112, y, r + 0.071);
+        if (id === 7) led.scale.setScalar(k === side ? 0.9 : 1.16);
+        box(obj, x + k * 0.112, y, r + 0.06, 0.093, 0.027, 0.02, tails);
+      }
+    } else if (kind === 2) {
+      for (let k of [-1, 1])
+        box(obj, x, y + k * 0.049, r + 0.064, 0.45, 0.031, 0.026, tails).rotation.z = side * 0.11;
+      box(obj, x + side * 0.21, y, r + 0.065, 0.042, 0.105, 0.031, tails);
+    } else if (kind === 3) {
+      for (let k = -1; k <= 1; k++)
+        box(obj, x + k * 0.135, y, r + 0.065, 0.072, 0.159, 0.029, tails).rotation.z = -side * 0.23;
+    } else if (kind === 4) {
+      box(obj, side * b * 0.83, y - 0.075, r + 0.062, 0.087, 0.26, 0.038, tails);
+      box(obj, side * b * 0.69, y + 0.047, r + 0.062, 0.31, 0.048, 0.035, tails);
+    } else {
+      box(obj, side * b * 0.74, y - 0.03, r + 0.068, 0.277, 0.083, 0.034, tails);
+    }
+    if (!detail) continue;
+    const nose = side * w * 0.64;
+    if (kind === 1) {
+      for (let k of [-1, 1])
+        mesh(obj, lensRing, white, nose + k * 0.1, h - 0.086, f - 0.059).scale.setScalar(0.83);
+    } else {
+      box(obj, nose, h - 0.08, f - 0.05, w * 0.49, 0.04, 0.034, white).rotation.z = side * (id % 3) * 0.105;
+      box(obj, nose + side * w * 0.217, h - 0.121, f - 0.049, 0.037, 0.112, 0.032, white).rotation.z =
+        side * 0.29;
+    }
+    if (id === 10 || id === 11) {
+      box(obj, side * 0.145, 0.401, f - 0.039, 0.257, 0.197, 0.058, dark);
+      for (let k = -2; k <= 2; k++)
+        box(obj, side * 0.145 + k * 0.043, 0.395, f - 0.074, 0.013, 0.148, 0.022, 0x7189a5);
+    }
+    if (id === 5 || id === 6) {
+      for (let z of [-0.57, 0.41])
+        box(obj, side * 0.65, roofs[id === 5 ? 'suv' : 'pickup'][4] + 0.084, z, 0.081, 0.1, 0.12, dark);
+      box(
+        obj,
+        side * 0.65,
+        roofs[id === 5 ? 'suv' : 'pickup'][4] + 0.155,
+        -0.08,
+        0.071,
+        0.064,
+        1.25,
+        0xaac0da,
+      );
+    }
+    if ([8, 13, 14].includes(id)) {
+      box(obj, side * 0.969, 0.51, 0.61, 0.045, 0.26, 0.57, dark).rotation.x = -0.22;
+      box(obj, side * 0.98, 0.36, 0.63, 0.064, 0.043, 0.71, paint).rotation.x = -0.22;
+      for (let j = 0; j < 4; j++)
+        box(obj, side * 0.58, back[3] + 0.064, r - 0.12 - j * 0.084, 0.35, 0.028, 0.041, dark);
+    }
+    if (id === 3 || id === 11 || id === 12 || id === 14)
+      box(obj, side * b * 0.49, 0.221, r + 0.1, 0.132, 0.09, 0.1, 0x636981);
+  }
+  if (kind === 0 || id === 2) box(obj, 0, t - 0.092, r + 0.071, b * 1.61, 0.031, 0.021, tails);
+  if (detail && [3, 7, 11, 13, 15].includes(id)) {
+    box(obj, 0, back[3] + 0.076, r - 0.053, b * 1.94, 0.061, 0.16, paint).rotation.x = -0.23;
+  }
+}
+function bodyMesh(shape, variant, roof) {
+  const key = shape + variant;
+  if (bodyCache.has(key)) return bodyCache.get(key);
   let rows = bodies[shape].map(([z, w, h, t]) => [
     [-0.88 * w, 0.17, z],
     [-w, 0.33, z],
@@ -139,7 +230,7 @@ function bodyMesh(shape) {
     [w, 0.33, z],
     [0.88 * w, 0.17, z],
   ]);
-  let [a, b, c, d, H] = roofs[shape],
+  let [a, b, c, d, H] = roof,
     base = H > 1.7 ? 1 : 0.748;
   let canopy = (z, w, y) => [
     [-w, y - 0.046, z],
@@ -179,7 +270,7 @@ function bodyMesh(shape) {
     roof: skin(top.slice(1, 4)),
     glass: [skin(top.slice(0, 2)), skin(top.slice(-2)), ...sides],
   };
-  bodyCache.set(shape, geo);
+  bodyCache.set(key, geo);
   return geo;
 }
 function beam(parent, a, b, width, color) {
@@ -213,15 +304,7 @@ function dressCar(obj, c, { lines, f, r, fz, rz, radius, heavy, bw, height, tail
       box(obj, x + side * 0.12, radius + 0.1, z + 0.13, 0.04, 0.16, 0.09, 0xff2b4f);
     }
     for (let i = 0; i < 3; i++) box(obj, side * 1.0, 0.45 + i * 0.065, rz - 0.62, 0.03, 0.022, 0.3, 0x070912);
-    const stripe = c.color.toLowerCase() > '#c' ? 0x141a33 : 0xeef4ff;
-    for (let i = 1; i < lines.length; i++) {
-      const [z1, , , t1] = lines[i - 1],
-        [z2, , , t2] = lines[i];
-      if (z2 < -0.7 || z1 > 1.2)
-        beam(obj, [side * 0.17, t1 + 0.03, z1], [side * 0.17, t2 + 0.03, z2], 0.085, stripe);
-    }
   }
-  box(obj, 0, height - 0.096, r + 0.05, bw * 1.2, 0.025, 0.02, tails);
   box(obj, 0, 0.21, f - 0.09, 0.9, 0.07, 0.04, 0x39425f);
 }
 // Only the detailed player model gets its own deformable panels. Traffic reuses each shell.
@@ -277,7 +360,12 @@ function dent(data, damage) {
 function vehicle(c, detail = true) {
   let obj = new T.Group(),
     s = c.shape,
-    geo = bodyMesh(s),
+    [lengthScale, widthScale, rise, id] =
+      Object.hasOwn(editions, c.name) && roster.some((row) => row[0] === c.name && row[1] === s)
+        ? editions[c.name]
+        : [1, 1, 0, 0],
+    roof = roofs[s].map((v, i) => (i === 4 ? v + rise : v)),
+    geo = bodyMesh(s, id, roof),
     lines = bodies[s],
     front = lines[0],
     back = lines.at(-1),
@@ -306,7 +394,7 @@ function vehicle(c, detail = true) {
     if (part !== instance) panels.push([instance, part]);
   }
   for (let window of geo.glass) mesh(obj, window, glass);
-  let [a, b, k, d, h] = roofs[s],
+  let [a, b, k, d, h] = roof,
     base = heavy ? 1 : 0.75;
   const inside = box(obj, 0, 0.15, 0, 1.78, 0.115, r - f - 0.11, trim);
   let wheels = [],
@@ -314,7 +402,7 @@ function vehicle(c, detail = true) {
     tails = new T.MeshBasicMaterial({ color: 0xfc143f }),
     tireRadius = heavy ? 0.431 : 0.359;
   paint.shininess = 140;
-  paint.reflectivity = 0.55;
+  paint.reflectivity = detail ? 0.31 : 0.14;
   paint.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <dithering_fragment>',
@@ -371,12 +459,22 @@ function vehicle(c, detail = true) {
       }
     }
     let frontH = front[2] - 0.08;
-    box(obj, side * wide * 0.66, frontH, f - 0.02, wide * 0.48, 0.076, 0.053, 0xbdefff, false);
+    box(
+      obj,
+      side * wide * 0.66,
+      frontH,
+      f - 0.02,
+      wide * 0.54,
+      0.128,
+      0.044,
+      detail ? trim : 0xbdefff,
+      false,
+    );
     if (detail) {
       lamp(obj, side * wide * 0.66, frontH, f - 0.08, 0x77ceff, 1.32, 0.51);
-      box(obj, side * wide * 0.625, frontH + 0.04, f + 0.072, wide * 0.45, 0.034, 0.2, 0xeaffff, false);
-      box(obj, side * bw * 0.68, 0.204, r + 0.06, 0.23, 0.094, 0.124, metal);
-      box(obj, side * bw * 0.68, 0.208, r + 0.126, 0.198, 0.07, 0.01, trim);
+
+      if (id !== 9) box(obj, side * bw * 0.68, 0.204, r + 0.06, 0.23, 0.094, 0.124, metal);
+      if (id !== 9) box(obj, side * bw * 0.68, 0.208, r + 0.126, 0.198, 0.07, 0.01, trim);
       let flare = lamp(obj, side * bw * 0.6, height - 0.09, r + 0.1, 0xff0039, 0.93, 0.52);
       flare.name = 'brake';
     }
@@ -384,9 +482,7 @@ function vehicle(c, detail = true) {
   box(obj, 0, 0.277, f - 0.027, wide * 0.95, 0.15, 0.095, trim);
   box(obj, 0, 0.137, f - 0.015, wide * 1.91, 0.049, 0.16, trim);
   box(obj, 0, height - 0.102, r + 0.014, bw * 1.86, 0.165, 0.05, trim);
-  if (['fastback', 'coupe', 'wedge'].includes(s))
-    box(obj, 0, height - 0.078, r + 0.047, bw * 1.77, 0.053, 0.026, tails);
-  for (let j of [-1, 1]) box(obj, j * bw * 0.632, height - 0.096, r + 0.052, bw * 0.47, 0.089, 0.022, tails);
+  modelTrim(obj, id, front, back, paint, tails, detail);
   box(obj, 0, 0.352, r + 0.063, 0.505, 0.164, 0.04, trim, false);
   if (detail) {
     let plate = mesh(
@@ -508,6 +604,7 @@ function vehicle(c, detail = true) {
     radius: tireRadius,
   };
   if (!detail) compactVehicle(obj);
+  obj.scale.set(widthScale, 1, lengthScale);
   scene.add(obj);
   return obj;
 }

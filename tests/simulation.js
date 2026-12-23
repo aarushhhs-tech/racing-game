@@ -10,6 +10,19 @@ function menuOff() {}
 profile.sound = false;
 setVehicle(1);
 place(home);
+assert.equal(signals.length, 168);
+for (const a of signals) {
+  assert.ok(surface(a.post).edge > 0.42);
+  assert.ok(surface(a).edge < 0);
+}
+for (const a of roadLights) assert.ok(surface(a).edge > 0.42);
+updateView(1 / 60);
+player.yaw = 0.5;
+updateView(1 / 60);
+assert.ok(focusYaw > 0 && focusYaw < 0.15);
+for (let k = 0; k < 60; k++) updateView(1 / 60);
+assert.ok(abs(focusYaw - 0.5) < 0.01);
+place(home);
 assert.equal(events.length, 16);
 assert.ok(mesaCircuit.length > 5000 && dist(mesaCircuit.points[0], mesaCircuit.points.at(-1)) < 0.01);
 assert.ok(coreLandmarks.length >= 4);

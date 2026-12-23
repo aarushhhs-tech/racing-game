@@ -186,6 +186,8 @@ function buildMetro() {
       for (let v of [-0.5, 0, 0.5]) if (surface({ x: x + w * u, z: z + l * v }).edge < 2.6) return false;
     return surface({ x, z }).edge > min(w, l) / 2 + 3;
   }
+  // Podiums, colonnades and stepped crowns follow the dimensions of each free parcel.
+  let style = 0;
   for (let j = 0; j < 1580; j++) {
     let x = round(random() * 526 - 263),
       z = round(random() * 808 - 404),
@@ -197,11 +199,69 @@ function buildMetro() {
     let height = brick
       ? 9 + random() * 15
       : 15 + random() * 52 + max(0, 1 - hypot(x - 45, z + 45) / 195) * random() * 190;
-    if (brick) {
+    const family = style++ % 7;
+    if (family === 0 && !brick) {
+      // Open-sided garage with a continuous access ramp and lit floor edges.
+      footprints.push([x, z, w, l]);
+      const levels = 5 + (j % 4);
+      for (let side of [-1, 1])
+        for (let t of [-0.43, 0, 0.43])
+          batch(x + t * w, levels * 1.75, z + side * l * 0.45, 0.8, levels * 3.5, 0.8, 0x788089);
+      for (let k = 0; k <= levels; k++) {
+        batch(x, 0.21 + k * 3.5, z, w, 0.42, l, 0x555a70);
+        for (let side of [-1, 1]) batch(x, 0.42 + k * 3.5, z + (side * l) / 2, w, 0.12, 0.18, 0xffca7e);
+        if (k < levels)
+          batch(x, 2 + k * 3.5, z, w * 0.77, 0.23, 4, 0x818599, 0, unlit, 0, Math.atan2(3.5, w * 0.77));
+      }
+      sign(x, 5, z + l / 2 + 0.35, 0, 6, 2, 'P  /  24H', '#133b88', '#ffffff');
+    } else if (family === 1 && !brick) {
+      footprints.push([x, z, w, l]);
+      const top = max(47, height);
+      for (let deck = 0; deck < 6; deck++) {
+        const v = 1 - deck * 0.067;
+        batch(x, (top * (deck + 0.5)) / 6, z, w * v, top / 6, l * v, 0xf3d8b9, 0, facades[3]);
+        batch(x, (top * (deck + 1)) / 6, z, w * v + 0.8, 0.78, l * v + 0.8, 0xc19e63);
+        for (let side of [-1, 1])
+          batch(
+            x + side * w * v * 0.42,
+            (top * (deck + 0.5)) / 6,
+            z + l * v * 0.5,
+            0.45,
+            top / 6,
+            0.6,
+            0xffd8a1,
+          );
+      }
+      batch(x, top + 6, z, 1, 12, 1, 0xabc1df);
+      batch(x, top + 12, z, 1.25, 1.25, 1.25, 0xff2452);
+    } else if (brick) {
       footprints.push([x, z, w, l]);
       batch(x, height / 2, z, w, height, l, 0xffffff, 0, facades[4]);
       batch(x, height, z, w + 1, 1, l + 1, 0xad6743);
       for (let s of [-1, 1]) batch(x, 3.7, z + (s * l) / 2, w, 1.2, 2.5, j % 2 ? 0xde4f38 : 0xdb9854);
+      // Recessed storefronts and steel fire escapes on the brick blocks.
+      for (let u = -1; u <= 1; u++)
+        batch(x + u * w * 0.29, 1.65, z + l / 2 + 0.08, w * 0.23, 2.98, 0.17, u ? 0xe19b58 : 0x1b1c2d);
+      for (let y = 6; y < height - 2; y += 4) {
+        batch(x, y, z + l / 2 + 0.64, w * 0.65, 0.18, 1.32, 0x252333);
+        batch(x, y + 1, z + l / 2 + 1.19, w * 0.65, 0.09, 0.1, 0x605564);
+        for (let k = -3; k <= 3; k++)
+          batch(x + k * w * 0.1, y + 0.5, z + l / 2 + 1.19, 0.075, 1, 0.09, 0x575769);
+        if (y + 4 < height - 2)
+          batch(
+            x,
+            y + 2,
+            z + l / 2 + 0.74,
+            0.29,
+            Math.hypot(w * 0.44, 4),
+            0.3,
+            0x444359,
+            0,
+            unlit,
+            0,
+            Math.atan2(w * 0.44, 4),
+          );
+      }
       if (j % 3 === 0) batch(x + w * 0.26, height + 3, z, 2.6, 10, 2.6, 0x74483d);
     } else {
       building(x, z, w / 0.84, l / 0.84, height, 0);
@@ -212,7 +272,7 @@ function buildMetro() {
           batch(x, height + i * 6 + 4, z, w * v + 0.2, 0.65, l * v + 0.2, 0x7cdeff);
         }
     }
-    if (j % 4 === 0)
+    if (j % 4 === 0 && (brick || family > 1))
       sign(
         x,
         5,

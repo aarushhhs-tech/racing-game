@@ -477,10 +477,9 @@
       let push = shove * clamp(p.v / 30, 0, 1);
       shove = max(0, shove - dt);
       cam.position.y += push * 0.3 + sin(clock * 19) * clamp(p.v / 70, 0, 1) * 0.012;
-      cam.position.x += cos(focusYaw) * p.drift * 1.2 + sin(focusYaw) * push;
-      cam.position.z += sin(focusYaw) * p.drift * 1.2 - cos(focusYaw) * push;
-      lookPoint.x += cos(p.yaw) * p.steer * 1.23;
-      lookPoint.z += sin(p.yaw) * p.steer * 1.23;
+      cam.position.x += cos(focusYaw) * p.drift * 0.48 + sin(focusYaw) * push;
+      cam.position.z += sin(focusYaw) * p.drift * 0.48 - cos(focusYaw) * push;
+
       if (dist(p, home) > 15) rollout = 0;
       if (rollout > 0) {
         rollout = max(0, rollout - dt);
