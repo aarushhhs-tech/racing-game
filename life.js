@@ -406,11 +406,24 @@ function pursuit(dt) {
     c.yaw += clamp(delta(desired - c.yaw), -dt * 4, dt * 4);
     let speed = min(34 + p.heat * 3, v * 0.85 + 9 + max(0, d - 16) * 0.19);
     c.v = approach(c.v, d < 4 ? 0 : speed, 2.9, dt);
+    const oldX = c.x,
+      oldZ = c.z;
     c.x += dt * c.v * sin(c.yaw);
     c.z -= dt * c.v * cos(c.yaw);
     let s = surface(c);
-    c.y = s.y;
-    if (s.edge > -0.9) {
+    if (!openGround(c, s)) {
+      c.x = oldX;
+      c.z = oldZ;
+      c.v = 0;
+      continue;
+    }
+    c.y = driveHeight(c, s);
+    const block = obstruction(c.x, c.z, c.y, 0.95);
+    if (block) {
+      c.x += block.depth * block.nx;
+      c.z += block.depth * block.nz;
+    }
+    if (s.e.id === 4 && s.y > 1 && s.edge > -0.9) {
       c.x = mix(c.x, s.x, 0.24);
       c.z = mix(c.z, s.z, 0.24);
     }

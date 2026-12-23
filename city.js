@@ -57,6 +57,7 @@
     let p = along(path, s, side * depth),
       rot = -p.yaw;
     const at = (u, v) => along(path, s + u, side * (depth + v));
+    if ([-3, 0, 3].some((u) => surface(at(u, 0)).edge < -1.6)) return;
     function part(u, y, v, w, h, d, c) {
       let a = at(u, v);
       batch(a.x, y, a.z, d, h, w, c, rot);

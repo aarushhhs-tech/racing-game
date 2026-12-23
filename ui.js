@@ -726,7 +726,7 @@ function drawMap(small) {
   }
   coasts.forEach((c, i) => {
     ctx.beginPath();
-    for (let [x, z] of curve([...c, c[0]], 60)) ctx.lineTo(...xy({ x, z }));
+    for (let [x, z] of shorelines[i]) ctx.lineTo(...xy({ x, z }));
     ctx.fillStyle = i === 2 ? '#14291f' : '#111730';
     ctx.fill();
   });
@@ -745,6 +745,19 @@ function drawMap(small) {
       ctx.fillStyle = color;
       ctx.fill();
     }
+  const [lotX, lotY] = xy({ x: -26, z: 65 });
+  ctx.fillStyle = '#48577a';
+  ctx.fillRect(lotX - 11.5 * scale, lotY - 8 * scale, 23 * scale, 16 * scale);
+  if (scale > 0.42 || (small && dist(p, { x: -26, z: 65 }) > 36)) {
+    ctx.save();
+    ctx.translate(lotX, lotY);
+    if (small) ctx.rotate(p.yaw);
+    ctx.fillStyle = '#cdedff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('P', 0, 4);
+    ctx.restore();
+  }
   for (const a of downtownParks) {
     const [x, y] = xy(a);
     ctx.fillStyle = a.c === 0x235745 ? '#217759' : '#8d6c78';

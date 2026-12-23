@@ -63,7 +63,92 @@ function nodeAt(p) {
   if (!graph.has(key)) graph.set(key, { ...p, key, links: [] });
   return graph.get(key);
 }
-function batch(x, y, z, w, h, l, color, ry = 0, mat = unlit, rx = 0, rz = 0) {
+// Index actual ground-level geometry, never map icons or entire parcels.
+// A padded cell holds every obstacle that a local collision probe can hit.
+const solids = new Map();
+function registerSolid(x, y, z, w, h, l, angle) {
+  const bottom = y - h / 2,
+    top = y + h / 2;
+  if (
+    bottom > 1.55 ||
+    (top < 0.5 && !(x > 600 && bottom < -3 && top > -8.55)) ||
+    h < 0.42 ||
+    w < 0.15 ||
+    l < 0.15 ||
+    (w < 0.65 && l < 0.65)
+  )
+    return;
+  const c = cos(angle),
+    s = sin(angle),
+    u = w / 2,
+    v = l / 2;
+  const dx = abs(c) * u + abs(s) * v + 1.6,
+    dz = abs(s) * u + abs(c) * v + 1.6;
+  const box = { x, z, c, s, u, v, bottom, top };
+  for (let i = floor((x - dx) / 24); i <= floor((x + dx) / 24); i++)
+    for (let j = floor((z - dz) / 24); j <= floor((z + dz) / 24); j++) {
+      const key = i + 1000 * j;
+      if (!solids.has(key)) solids.set(key, []);
+      solids.get(key).push(box);
+    }
+}
+function obstruction(x, z, y, r, head = 1.35) {
+  const cell = solids.get(floor(x / 24) + 1000 * floor(z / 24));
+  if (!cell) return null;
+  let best = null;
+  for (const b of cell) {
+    if (b.bottom > y + head || b.top < y + 0.38) continue;
+    const dx = x - b.x,
+      dz = z - b.z,
+      a = dx * b.c - dz * b.s,
+      t = dx * b.s + dz * b.c;
+    if (abs(a) >= b.u + r || abs(t) >= b.v + r) continue;
+    let u = a - clamp(a, -b.u, b.u),
+      v = t - clamp(t, -b.v, b.v),
+      d = hypot(u, v);
+    if (d >= r) continue;
+    if (d) {
+      u /= d;
+      v /= d;
+    } else if (b.u - abs(a) < b.v - abs(t)) {
+      u = a < 0 ? -1 : 1;
+      d = abs(a) - b.u;
+    } else {
+      v = t < 0 ? -1 : 1;
+      d = abs(t) - b.v;
+    }
+    if (!best || r - d > best.depth) best = { nx: u * b.c + v * b.s, nz: v * b.c - u * b.s, depth: r - d };
+  }
+  return best;
+}
+const shorelines = coasts.map((c) => curve([...c, c[0]], 60));
+function onLand(x, z) {
+  if (abs(x) < 510 && (abs(z) < 950 || (z > 1160 && z < 2210))) return true;
+  return shorelines.some((loop) => {
+    let inside = false;
+    for (let i = 1; i < loop.length; i++) {
+      const a = loop[i - 1],
+        b = loop[i];
+      if (a[1] > z !== b[1] > z && x < a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1])) inside = !inside;
+    }
+    return inside;
+  });
+}
+function driveHeight(p, q) {
+  if (p.y < -6 && p.x >= 695 && abs(p.z) <= 40) return -9;
+  if (q.edge <= 0.42 && (abs(q.y - p.y) < 2 || !q.y)) return q.y;
+  if (p.x < -600) return ground(p.x, p.z);
+  return 0;
+}
+function openGround(p, q) {
+  if (q.edge <= 0.4 && abs(q.y - p.y) < 2) return true;
+  if (p.y < -1) return p.x > 695 && p.x < 828 && abs(p.z) < 40;
+  if (p.y > 1 && q.e.id === 4 && abs(p.y - q.y) < 2) return false;
+  return onLand(p.x, p.z);
+}
+
+function batch(x, y, z, w, h, l, color, ry = 0, mat = unlit, rx = 0, rz = 0, solid = true) {
+  if (!rx && !rz && solid) registerSolid(x, y, z, w, h, l, ry);
   let key = mat.uuid + '|' + floor(x / 280) + '|' + floor(z / 280);
   if (!batches.has(key)) batches.set(key, { mat, items: [] });
   dummy.position.set(x, y, z);
@@ -162,10 +247,14 @@ function roadStrip(points, width, id, lines = true) {
         byCell.get(key).push(e);
       }
     if (!lines) continue;
-    if(len<25&&id===0){batch((a.x+b.x)/2,.039,(a.z+b.z)/2,.15,.042,len*.65,0xfacf79,-yaw);continue}
-    let cut = id === 4 ? 0 : id === 3 ? 0 : 12,
-      run = len - cut * 2,
-      mid = along(pathLen([a, b]), len / 2);
+    // Trim paint at intersections, not at every bend in a continuous road.
+    const trim = id === 3 || id === 4 ? 0 : 15;
+    const start = i === 0 ? trim : 0,
+      end = !points[i + 2] ? trim : 0;
+    const run = len - start - end,
+      center = (start - end) / 2;
+    if (run < 0.1) continue;
+    const mid = along(pathLen([a, b]), len / 2);
     function stripe(d, w, l, c, y = 0.022, h = 0.025, t = 0) {
       batch(
         mid.x + cos(mid.yaw) * d + sin(mid.yaw) * t,
@@ -181,20 +270,44 @@ function roadStrip(points, width, id, lines = true) {
       );
     }
     for (let s of [-1, 1]) {
-      stripe((width - 0.48) * s, 0.115, run, 0x7d879f);
-      if (id === 4 || id === 3) {
-        // Leave the connectors clear on the inside of the loop.
-        if (id === 4 || min(abs(mid.x), abs(mid.z)) > 20 || len > 120) {
-          stripe(width * s, 0.27, len + 0.32, 0x333246, 0.46, 0.81);
-          stripe(width * s, 0.29, len + 0.32, id === 4 ? 0xff9259 : 0x1374e4, 0.89, 0.07);
-        }
+      stripe((width - 0.48) * s, 0.125, run, 0xadb4c3, 0.021, 0.022, center);
+      if (id === 4) {
+        stripe(width * s, 0.27, len + 0.32, 0x333246, 0.46, 0.81);
+        stripe(width * s, 0.29, len + 0.32, 0xff9259, 0.89, 0.07);
       }
     }
-    if (id !== 1) {
-      stripe(0, 0.14, run, 0xe09c41);
-      for (let s of [-1, 1])
-        for (let j = 4; j < run; j += 11)
-          stripe(s * (width * 0.49), 0.12, min(3, run - j), 0x8b95b5, 0.021, 0.02, j - run / 2);
+    if (id === 1) continue;
+    const divided = width >= 9 && id !== 4;
+    if (divided) {
+      for (let s of [-1, 1]) stripe(s * 0.18, 0.115, run, 0xf3b74e, 0.024, 0.022, center);
+    } else stripe(0, 0.14, run, 0xe09c41, 0.024, 0.022, center);
+    if (id === 3) continue; // Express lanes have their own continuous dash pattern.
+    for (let j = 3; j < run; j += 11) {
+      if (divided) stripe(0, 0.107, 0.23, 0xffdf95, 0.044, 0.032, center + j - run / 2);
+      if (width > 8)
+        for (let s of [-1, 1])
+          stripe(s * width * 0.49, 0.145, min(3, run - j), 0xb7bfcf, 0.021, 0.02, center + j - run / 2);
+    }
+    // White lane arrows on long urban approaches, aligned with right-hand traffic.
+    if (run > 65 && width >= 9 && width < 16 && id !== 4 && mid.y === 0) {
+      for (let side of [-1, 1]) {
+        const arrow = along(pathLen([a, b]), side > 0 ? len - 29 : 29, side * width * 0.26);
+        const dir = side > 0 ? arrow.yaw : arrow.yaw + PI;
+        batch(arrow.x, 0.041, arrow.z, 0.27, 0.02, 4.3, 0xc9cfde, -dir);
+        for (let hand of [-1, 1]) {
+          const off = hand * 0.48;
+          batch(
+            arrow.x + cos(dir) * off + sin(dir) * 1.48,
+            0.042,
+            arrow.z + sin(dir) * off - cos(dir) * 1.48,
+            0.27,
+            0.02,
+            1.92,
+            0xc9cfde,
+            -dir + hand * 0.56,
+          );
+        }
+      }
     }
   }
   let g = new T.BufferGeometry();
@@ -221,6 +334,13 @@ function painted(s, w = 512, h = 128, bg = '#151032', fg = '#87ffff') {
     g.fillText(s, w / 2, h * 0.54, w * 0.9);
   });
   let mat = new T.MeshBasicMaterial({ map, side: T.DoubleSide });
+  // Make the reverse side of a double-sided street sign readable in a single draw.
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      T.ShaderChunk.map_fragment.replace('vMapUv', '(gl_FrontFacing ? vMapUv : vec2(1.-vMapUv.x,vMapUv.y))'),
+    );
+  };
   cache.set(key, mat);
   return mat;
 }
@@ -496,6 +616,7 @@ function docks() {
       let bz = z - 53 + k * 35;
       lampPost(408, bz, 0, 0xff9c3a, 9);
       lampPost(432, bz, 0, 0xffbe51, 9);
+      if(abs(bz)<35)continue;
       batch(431.4, 0.46, bz, 1, 0.88, 35, 0x7f6652);
       batch(431.4, 0.92, bz, 1, 0.09, 34.6, 0xff7f18);
     }
@@ -878,7 +999,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
     for (let z = -910; z <= 910; z += 140)
       if (surface({ x, z }).edge > 3 && !inLake(x, z, 9) && ground(x, z) < 0.5) {
         batch(x, 0.2, z, 12, 0.5, 12, 0x8a6a44, PI / 4);
-        batch(x, 0.55, z, 7, 0.6, 7, 0xb08a58, PI / 4);
+        batch(x, 0.55, z, 7, 0.6, 7, 0xb08a58, PI / 4, unlit, 0, 0, false);
       }
 }
 // Mountain ranges: clusters of uneven peaks behind darker green foothills. No fog, so they read from far away.
@@ -994,10 +1115,12 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
       for (let side of [-1, 1]) {
         const at = (o) => ({ x: x + c * o * side, z: z + s * o * side });
         const edge = at(e.width + 1);
-        if (surface(edge).edge > 0.4) {
-          batch(edge.x, y + 0.8, edge.z, 0.25, 0.45, 6.2, 0xaab8d8, yaw);
+        if (n % 10 === 0 && surface(edge).edge>.4) lampPost(at(e.width + 2).x, at(e.width + 2).z, y, 0xffc46a, 11);
+        if ((x>-745 || z>975) && surface(edge).edge > 0.4 && hypot(edge.x+880,edge.z-1075)>17 && !(abs(x)<21 && abs(z-560)<24) && !(abs(z)<24&&abs(abs(x)-560)<24) && !(abs(z-900)<25&&abs(x)>570&&abs(x)<625)) {
+          batch(edge.x, y + 0.65, edge.z, 0.25, 0.65, 6.2, 0x626e8b, yaw);
+          batch(edge.x, y + 1, edge.z, 0.27, 0.07, 6.2, n%5 ? 0x376393 : 0x7ce1ff, yaw);
           batch(edge.x, y + 0.4, edge.z, 0.3, 0.8, 0.3, 0x4a5478, yaw);
-          if (n % 10 === 0) lampPost(at(e.width + 2).x, at(e.width + 2).z, y, 0xffc46a, 11);
+
         }
         if (n % 2 === 0) {
           const lane = at(e.width * 0.5);
@@ -1147,9 +1270,19 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
 
 function prepareCity() {
   coasts.forEach((c, i) => {
-    const shape = new T.Shape(curve([...c, c[0]], 60).map(([x, z]) => new T.Vector2(x, -z)));
-    const land = mesh(scene, new T.ShapeGeometry(shape), material(i === 2 ? 0x17302c : 0x101328, false), 0, i === 2 ? -0.14 : -0.9, 0);
+    // Leave an opening in the land mesh where the road descends to the B1 meet.
+    const outline=[];
+    for(const [x,z] of shorelines[i]){
+      const prev=outline.at(-1);
+      if(i===0 && x>570 && prev && prev[1]<-10.5 && z>=-10.5){
+        outline.push([x,-10.5],[603,-10.5],[603,10.5],[x,10.5]);
+      }
+      if(i!==0 || x<570 || abs(z)>10.5)outline.push([x,z]);
+    }
+    const shape = new T.Shape(outline.map(([x, z]) => new T.Vector2(x, -z)));
+    const land = mesh(scene, new T.ShapeGeometry(shape), material(i === 2 ? 0x17302c : 0x101328, false), 0, i === 2 ? -0.14 : -0.065, 0);
     land.rotation.x = -PI / 2;
+    land.layers.set(1);
   });
   const south = mesh(scene, planeGeo, material(0x134364, false), -623.5, -1.96, 2150);
   south.rotation.x = -PI / 2;
@@ -1186,6 +1319,16 @@ function prepareCity() {
     let h = 20 + rand() * 160;
     batch(x, h * 0.5, z, 22 + rand() * 30, h, 35, 0x767a95, 0, coldFacades);
     batch(x, h, z, 19, 0.7, 35, pick(neon));
+  }
+  // Drive-through parking apron beside the starting garage. Both ends are open.
+  const apron=mesh(scene,planeGeo,wet,-26,0,65);
+  apron.rotation.x=-PI/2;
+  apron.scale.set(23,16,1);
+  apron.layers.set(1);
+  roadTiles.push(apron);
+  for(let side of [-1,1]){
+    for(let k=0;k<=6;k++)batch(-36+k*3.4,.031,65+side*5.35,.11,.025,4.8,0x9ea8bc);
+    batch(-25.8,.031,65+side*7.7,20.5,.026,.115,0xebba6c);
   }
   installLamps();
   flushWorld();

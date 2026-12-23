@@ -10,6 +10,32 @@ function menuOff() {}
 profile.sound = false;
 setVehicle(1);
 place(home);
+// Leave the road, turn in the garage lot, walk across it and reset.
+const coastInput = { turn: 0, gas: 0, brake: 0, boost: false, drift: false };
+place({ x: 0, z: 65 }, -PI / 2);
+player.v = 16;
+for (let i = 0; i < 102; i++) driveStep(1 / 60, coastInput);
+assert.ok(player.x < -21 && surface(player).edge > 5 && player.damage === 0);
+updateView(1 / 60);
+assert.ok(rig.back > 6);
+const lotYaw = player.yaw;
+for (let i = 0; i < 24; i++) driveStep(1 / 60, { ...coastInput, turn: 1 });
+assert.ok(delta(player.yaw - lotYaw) > 0.3 && player.damage === 0);
+player.v = 0;
+exitCar();
+assert.ok(foot);
+const origin = { ...foot };
+for (let i = 0; i < 30; i++) walkStep(1 / 60, { ...coastInput, gas: 1 });
+assert.ok(dist(origin, foot) > 1.3);
+exitCar();
+resetPosition();
+assert.ok(!foot && surface(player).edge < 0);
+// A building on the other side of this street must stop a boosted car.
+place({ x: 18, z: 65 }, PI / 2);
+player.v = 65;
+for (let i = 0; i < 20; i++) driveStep(1 / 60, coastInput);
+assert.ok(player.x < 33 && player.v < 0);
+place(home);
 assert.equal(signals.length, 168);
 for (const a of signals) {
   assert.ok(surface(a.post).edge > 0.42);

@@ -192,8 +192,8 @@ batch(0, -0.68, 963, 1390, 0.75, 104, 0xa06f5e);
 batch(0, -1.04, 1058, 1900, 1.1, 121, 0x134364);
 // Bridge towers where the country road crosses the channel to Midtown.
 for (let [x, z] of [
-  [-857, 1065],
-  [-883, 1075],
+  [-855, 1061],
+  [-862, 1109],
 ]) {
   batch(x, 17, z, 2.4, 34, 2.4, 0x8792b4);
   batch(x, 34.5, z, 3.4, 1, 3.4, 0xff537d);
@@ -274,13 +274,14 @@ for (let [x, z] of [
   lamp(m, 0, 0, 0, 0xffce43, 3.1);
 }
 for (let [x, z] of [
-  [-219, 618],
-  [274, 633],
+  [-226, 677],
+  [292, 691],
   [-120, 849],
   [147, 850],
   [-465, 752],
   [458, 731],
 ]) {
+  footprints.push([x, z, 30, 24]);
   batch(x, 5, z, 30, 10, 24, 0xffffff, 0, warmFacades);
   batch(x, 10, z, 31, 0.29, 25, 0xebba44);
 }
@@ -380,5 +381,18 @@ for (let x = 679; x <= 819; x += 10) {
 }
 sign(609, 4.2, 0, -PI / 2, 18, 3.5, 'B1   /   CAR MEET', '#0f1239', '#88fffe');
 sign(827, -5, 0, -PI / 2, 16, 3.6, 'LUMA  •  B1', '#11132b', '#ff619d');
-sign(688, -4.32, 0, PI / 2, 9, 2.3, 'EXIT', '#0d2940', '#d4ff64');
+for (const side of [-1, 1]) {
+  const board = sign(
+    688,
+    -4.32,
+    0,
+    (side * PI) / 2,
+    9,
+    2.3,
+    side > 0 ? 'EXIT' : 'B1  /  MEET',
+    '#0d2940',
+    '#d4ff64',
+  );
+  board.material.side = T.FrontSide;
+}
 flushWorld();

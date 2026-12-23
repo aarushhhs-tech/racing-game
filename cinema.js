@@ -302,7 +302,7 @@
     let a = p.yaw + relative;
     let x = p.x - sin(a) * back + cos(p.yaw) * side,
       z = p.z + cos(a) * back + sin(p.yaw) * side;
-    for (let i = 0; i < 8 && surface({ x, z }).edge > 1.6; i++) {
+    for (let i = 0; i < 8 && obstruction(x,z,p.y+height,.35); i++) {
       x = mix(x, p.x, 0.18);
       z = mix(z, p.z, 0.18);
     }

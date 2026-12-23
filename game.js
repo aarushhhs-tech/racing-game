@@ -153,6 +153,7 @@ function place(p, yaw = p.yaw || 0) {
     x: p.x,
     z: p.z,
     y: p.y || 0,
+    vy: 0,
     yaw,
     v: 0,
     load: 0,
@@ -261,9 +262,13 @@ function exitCar() {
     load: 0,
     y: player.y,
   };
-  if (surface(foot).edge > 0) {
+  if (!openGround(foot, surface(foot)) || obstruction(foot.x, foot.z, foot.y, 0.32)) {
     foot.x -= 3.5 * cos(player.yaw);
     foot.z -= 3.5 * sin(player.yaw);
+  }
+  if (!openGround(foot, surface(foot)) || obstruction(foot.x, foot.z, foot.y, 0.32)) {
+    foot = null;
+    return toast('Move the car for door clearance');
   }
   driver.visible = true;
   toast('On foot  /  F to enter • Shift to sprint');
@@ -655,13 +660,59 @@ function driveStep(dt, input) {
     if (race?.e.type === 'Drift') race.score += abs(p.drift) * v * dt * 68;
   }
   let heading = p.yaw - p.drift;
-  p.x += sin(heading) * dt * v;
-  p.z -= cos(heading) * dt * v;
-  let q = surface(p);
-  if (q.edge > -0.98 && p.x < -600 && !(p.z > 1230 && p.x < -1010)) {
-    // Off-road: free to roam, but the grass slows you down.
-    p.x = max(-2490, p.x);
-    p.z = clamp(p.z, -1000, 2300);
+  // Small steps prevent tunnelling through thin dividers at boost speed.
+  const steps = max(1, Math.ceil((abs(v) * dt) / 0.65));
+  let q;
+  for (let k = 0; k < steps; k++) {
+    const x = p.x,
+      z = p.z;
+    p.x += (sin(heading) * dt * p.v) / steps;
+    p.z -= (cos(heading) * dt * p.v) / steps;
+    q = surface(p);
+    // Only the elevated, continuously railed Cloudrise deck constrains steering.
+    if (q.e.id === 4 && abs(q.y - p.y) < 2 && q.edge > -0.98 && q.y > 0.25) {
+      const nx = (p.x - q.x) / q.d,
+        nz = (p.z - q.z) / q.d;
+      p.x = q.x + nx * (q.e.width - 1.02);
+      p.z = q.z + nz * (q.e.width - 1.02);
+      const hit = (nx * sin(heading) - nz * cos(heading)) * p.v;
+      if (hit > 0) {
+        impact(hit, null, true);
+        let tangent = q.e.heading;
+        if (abs(delta(tangent - p.yaw)) > PI / 2) tangent += PI;
+        p.yaw = delta(p.yaw + delta(tangent - p.yaw) * 0.74);
+        p.v *= 0.79;
+        p.drift = 0;
+      }
+      q = surface(p);
+      break;
+    }
+    if (!openGround(p, q)) {
+      p.x = x;
+      p.z = z;
+      p.v *= -0.16;
+      p.drift = 0;
+      q = surface(p);
+      break;
+    }
+    if (p.y > 1.5 && q.e.id === 4) continue;
+    let normalSpeed = 0;
+    for (const offset of [0, 1.04, -1.04]) {
+      const hit = obstruction(p.x + sin(p.yaw) * offset, p.z - cos(p.yaw) * offset, p.y, 0.94);
+      if (!hit) continue;
+      p.x += hit.nx * hit.depth;
+      p.z += hit.nz * hit.depth;
+      normalSpeed = max(normalSpeed, (hit.nz * cos(heading) - hit.nx * sin(heading)) * p.v);
+    }
+    if (normalSpeed > 0) {
+      impact(normalSpeed, null, true);
+      p.v *= normalSpeed > abs(p.v) * 0.82 ? -0.12 : 1 - (0.52 * normalSpeed) / max(0.1, abs(p.v));
+      p.drift *= 0.6;
+      q = surface(p);
+      break;
+    }
+  }
+  if (q.edge > 0.4 && p.x < -600 && !(p.z > 1230 && p.x < -1010)) {
     p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
     // Dirt mounds every so often launch the car.
     const bump = Math.hypot((((p.x % 140) + 140) % 140) - 70, (((p.z % 140) + 140) % 140) - 70) < 7;
@@ -677,28 +728,16 @@ function driveStep(dt, input) {
     p.pitch = atan2(p.vy, max(8, p.v)) * 0.6;
     return;
   }
-  if (q.edge > -0.98) {
-    let nx = (p.x - q.x) / q.d,
-      nz = (p.z - q.z) / q.d;
-    p.x = q.x + nx * (q.e.width - 1.02);
-    p.z = q.z + nz * (q.e.width - 1.02);
-    let hit = (nx * sin(heading) - nz * cos(heading)) * v;
-    if (hit > 0) {
-      impact(hit, null, true);
-      if (hit > speed * 0.92) {
-        p.v *= -0.18;
-        p.drift = 0;
-      } else {
-        let align = q.e.heading;
-        if (abs(delta(align - p.yaw)) > PI / 2) align += PI;
-        p.yaw += delta(align - p.yaw) * 0.74;
-        p.v *= 0.79;
-        p.drift = 0;
-      }
-    }
-  }
-  p.y = q.y;
-  p.pitch = approach(p.pitch, atan2(q.e.b.y - q.e.a.y, q.e.len) * cos(p.yaw - q.e.heading), 14, dt);
+  p.vy = 0;
+  p.y = driveHeight(p, q);
+  const paved = q.edge <= 0.4 && abs(p.y - q.y) < 0.4;
+  if (!paved && p.y === 0) p.v *= Math.exp(-dt * (q.edge < 3 ? 0.12 : 0.38));
+  p.pitch = approach(
+    p.pitch,
+    paved ? atan2(q.e.b.y - q.e.a.y, q.e.len) * cos(p.yaw - q.e.heading) : 0,
+    14,
+    dt,
+  );
 }
 function walkStep(dt, input) {
   foot.yaw += input.turn * dt * 2.75;
@@ -712,8 +751,9 @@ function walkStep(dt, input) {
   foot.gait = (foot.gait || 0) + foot.v * dt * 2.35;
   let next = { x: foot.x + sin(foot.yaw) * foot.v * dt, z: foot.z - cos(foot.yaw) * foot.v * dt };
   let q = surface(next);
-  if ((q.edge < 2.2 || (next.x < -600 && next.x > -1840 && abs(next.z) < 925)) && dist(player, next) > 1.06)
-    Object.assign(foot, next, { y: q.edge > 2.2 ? 0 : q.y });
+  next.y = foot.y;
+  if (openGround(next, q) && !obstruction(next.x, next.z, foot.y, 0.32) && dist(player, next) > 1.06)
+    Object.assign(foot, next, { y: driveHeight(next, q) });
 }
 // Closed form damped spring. The camera follows travel direction independently of steering.
 let rig = {};
@@ -752,18 +792,21 @@ function updateView(dt) {
   back += vista * 4.1;
   height += vista * 4.7;
   look += vista * 9;
-  // Retract immediately for obstructions, then ease back out. Bisect to avoid step jitter.
-  if (back > 2.5 && p.x > -600) {
-    const blocked = (d) => surface({ x: p.x - sin(yaw) * d, z: p.z + cos(yaw) * d }).edge > 1.3;
-    if (blocked(back)) {
-      let lo = 2.5,
-        hi = back;
-      for (let i = 0; i < 7; i++) {
-        let mid = (lo + hi) / 2;
-        if (blocked(mid)) hi = mid;
-        else lo = mid;
+  // Sweep the boom for solid scenery, then ease back out.
+  if (back > 2.5) {
+    for (let d = 1.4; d <= back + 0.4; d += 0.4) {
+      if (
+        obstruction(
+          p.x - sin(yaw) * d,
+          p.z + cos(yaw) * d,
+          p.y + 0.65 + ((height - 0.65) * d) / back,
+          0.34,
+          0.35,
+        )
+      ) {
+        back = max(1.55, d - 0.42);
+        break;
       }
-      back = lo;
     }
   }
   rig.back = back < rig.back ? back : approach(rig.back, back, 4.8, dt);

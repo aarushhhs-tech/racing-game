@@ -8,6 +8,10 @@ Choose **Settings & controls → Chase camera**. Smooth is the default. Tight fo
 
 The game uses Space Grotesk and Barlow Condensed. Both fonts and their SIL Open Font Licenses are embedded in fonts.css.
 
+## Free driving
+
+Try the marked parking lot west of the starting street, just south of the garage. You can turn across open pavement, drive on grass and walk away from roads. Buildings, dividers, water and elevated guardrails limit travel. Press **R** in free roam to return to a road. If you are on foot, the first press returns you to the car.
+
 ## The core and Mesa Park
 
 Press **M → Core** to see the rebuilt downtown. The bronze avenues join the original streets at angles. Use Places to route to Beacon Deck, Meridian Arts Hall, Juniper Gardens or Solstice Arena. These are exterior landmarks. The street plan draws on the angled districts and street grid in the [Visit Dallas map](https://visit-dallas.s3.amazonaws.com/images/PDFs/2024-Downtown-Dallas-Map.pdf).

@@ -137,11 +137,16 @@ const wet = new T.ShaderMaterial({
  float ripple=sin(wp.x*2.7+wp.z*1.87)*sin(wp.z*13.12+time*.4);
  vec2 e=vec2((grain-.5)*.006,ripple*.007+(grain-.5)*.04);
  vec3 mirror=texture2D(reflection,uv+e).rgb*.48+texture2D(reflection,uv-e*.7).rgb*.32+texture2D(reflection,uv+e*1.7).rgb*.2;
- float puddle=.68+.25*sin(wp.x*1.72+sin(wp.z*1.3))+.05*ripple;
+ // Broad wet patches and finer aggregate stay anchored to the pavement.
+ float clouds=sin(wp.x*.43+sin(wp.z*.61))*cos(wp.z*.32+sin(wp.x*.77));
+ float puddle=.57+.32*smoothstep(-.35,.63,clouds)+.045*ripple;
  vec3 road=vec3(.013,.017,.036)*(.7+grain*.65);
  float fresnel=clamp(1.-abs(cameraPosition.y-wp.y)/max(.1,d),.0,1.);
  road+=mirror*valid*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
- road+=vec3(.006,.012,.034)*pow(abs(sin(wp.x*.54+wp.z*.14)),8.);
+ vec2 seam=abs(fract(wp.xz/vec2(6.,11.))-.5)*vec2(6.,11.);
+ float joint=(1.-smoothstep(.01,.052,min(seam.x,seam.y)))*(1.-smoothstep(8.,34.,d));
+ road*=1.-.24*joint;
+ road+=vec3(.007,.009,.014)*(.6+.4*clouds);
  vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
  road+=vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
  road+=vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));

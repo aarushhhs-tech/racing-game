@@ -34,6 +34,19 @@ def exercise(page):
 
     verify("return state==='home' && events.length===16")
     js("profile.quality=0;resize();profile.sound=false;profile.cinema=true")
+    # Include district and market props loaded after the base world.
+    verify("""for(const e of streets){
+      const path=pathLen([e.a,e.b]);
+      for(let d=0;d<e.len;d+=1){
+        const p=along(path,d);
+        if(obstruction(p.x,p.z,p.y,.95))throw Error("Blocked road at "+p.x+","+p.z);
+      }
+    }
+    return true""")
+    verify("""place({x:580,z:0},Math.PI/2);player.v=29;
+        for(let i=0;i<360;i++)driveStep(1/60,{turn:0,gas:0,brake:0,drift:false,boost:false});
+        let ok=player.x>700&&player.y===-9&&obstruction(723,12,-9,1);
+        place(home);return !!ok""")
     js("initial=false;$('loading').hidden=true;action('map')")
     verify("""return ext.markets.length===8 && traffic.filter(a=>a.fleet).length===146
            && ext.markets.every(p=>routeTo(home,p).every((a,i,route)=>!i||dist(a,route[i-1])<155))""")
