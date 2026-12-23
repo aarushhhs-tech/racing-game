@@ -6,6 +6,20 @@
     drop = null;
   const loose = box(scene, 0, 0, 0, 1.92, 0.26, 0.28, 0x252737);
   loose.visible = false;
+  const capGeo = new T.CylinderGeometry(1, 1, 1, 14),
+    turboGeo = new T.TorusGeometry(0.088, 0.034, 8, 16),
+    runnerGeo = new T.TubeGeometry(
+      new T.CatmullRomCurve3([
+        new V(-0.19, 0.09, 0),
+        new V(0.04, 0.124, 0),
+        new V(0.115, 0.107, 0),
+        new V(0.152, -0.027, 0),
+      ]),
+      9,
+      0.043,
+      7,
+      false,
+    );
   function build(obj) {
     const data = obj.userData,
       cfg = data.config,
@@ -51,12 +65,57 @@
     const cylinders = engines[cfg.e][4],
       accent = [0x31f6d6, 0x36abff, 0xff5720, 0xffbb32, 0xceff34, 0xff354e, 0xed61fd, 0x35d8ff][cfg.e];
     box(power, 0, 0.12, 0, cylinders === 1 ? 1.24 : 0.44, 0.24, 0.74, accent);
-    for (let i = 0; i < cylinders; i++) {
-      const side = i % 2 ? 1 : -1,
-        d = (floor(i / 2) - (Math.ceil(cylinders / 2) - 1) / 2) * 0.13;
-      box(power, side * 0.34, 0.16, d, 0.2, 0.22, 0.09, 0xbec9de).rotation.z = -side * 0.48;
-      box(power, side * 0.52, 0.08, d, 0.23, 0.08, 0.08, 0x656977);
+    // Valve covers and runners share the engine bay's local coordinates.
+    const ev = cfg.e === 7,
+      rotary = cfg.e === 6;
+    const cap = (x, h, z, r, c) => {
+      const o = mesh(power, capGeo, material(c), x, h, z);
+      o.scale.set(r, 0.032, r);
+      return o;
+    };
+    for (const s of [-1, 1]) {
+      box(power, s * 0.703, 0.096, 0, 0.087, 0.145, 0.92, 0x263343);
+      cap(s * 0.62, 0.168, 0.3, 0.105, 0x939dae);
+      cap(s * 0.62, 0.196, 0.3, 0.073, trim);
+      for (const u of [-1, 1]) cap(s * 0.62 + u * 0.069, 0.196, 0.3, 0.016, 0xb4c6d3);
+      beam(hood, [s * 0.66, -0.063, -0.055], [s * 0.31, -0.063, -0.905], 0.037, 0x384655);
+      beam(hood, [s * 0.68, -0.065, -0.88], [s * 0.31, -0.065, -0.52], 0.035, 0x384655);
+      if (!ev) {
+        box(power, s * 0.32, 0.27, 0, 0.148, 0.065, 0.66, 0x202737);
+        for (let j = -2; j <= 2; j++) box(power, s * 0.318, 0.308, j * 0.115, 0.128, 0.012, 0.026, 0x8895a7);
+      }
     }
+    if (!ev)
+      for (let i = 0; i < cylinders; i++) {
+        const side = i % 2 ? 1 : -1,
+          d = (floor(i / 2) - (Math.ceil(cylinders / 2) - 1) / 2) * 0.13;
+        const runner = mesh(power, runnerGeo, material(0xabbccd), side * 0.4, 0.097, d);
+        if (side < 0) runner.rotation.y = PI;
+      }
+    box(power, 0, 0.253, 0, ev ? 1.15 : 0.35, 0.042, 0.682, 0x142231);
+    for (let j = -3; j <= 3; j++)
+      box(power, 0, 0.281, j * 0.087, ev ? 1.08 : 0.31, 0.016, 0.026, ev ? 0x81e7ed : 0x566675);
+    const plaque = mesh(
+      power,
+      planeGeo,
+      painted(engines[cfg.e][0].toUpperCase(), 512, 128, '#080e17', '#eff8ff'),
+      0,
+      0.302,
+      0,
+    );
+    plaque.rotation.x = -PI / 2;
+    plaque.rotation.z = -PI / 2;
+    plaque.scale.set(0.51, 0.131, 1);
+    if (!ev) cap(0.305, 0.321, 0.19, 0.055, 0xf8b531);
+    for (let j = 0; j < 13; j++) box(power, -0.577 + j * 0.096, 0.094, -0.402, 0.047, 0.11, 0.06, 0x586071);
+    if (cfg.e < 2 || rotary || cfg.levels[1])
+      for (let s of cfg.e === 1 ? [-1, 1] : [1]) {
+        const o = mesh(power, turboGeo, material(0xbac9d7), 0.54 * s, 0.21, -0.21);
+        o.rotation.x = -1.12;
+        cap(0.54 * s, 0.21, -0.21, 0.072, trim);
+      }
+    beam(power, [-0.635, 0.23, 0.312], [0, 0.358, 0.315], 0.034, accent);
+    beam(power, [0, 0.358, 0.315], [0.635, 0.23, 0.312], 0.034, accent);
     const bumper = box(obj, 0, 0.255, r + 0.035, 1.77, 0.155, 0.115, trim);
     const caseBox = box(data.chassis, 0, z, 1.69, 1.35, 0.07, 0.57, trim);
     data.features = { power, caseBox, hinges, signals, lampSet, bumper };
@@ -138,10 +197,10 @@
       g.restore();
     }
   }
-  ext.inspect=(index)=>{
+  ext.inspect = (index) => {
     panels.fill(false);
-    panels[index]=true;
-    pose(car,player,1);
+    panels[index] = true;
+    pose(car, player, 1);
   };
   const oldKey = ext.key;
   ext.key = (code) => {

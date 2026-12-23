@@ -644,7 +644,8 @@
           b(i * 1.7, 0.015, j * 1.3, 1.61, 0.028, 1.21, [0x183bb2, 0xa02584, 0x0c8095][abs(i + j) % 3]);
       for (let i = 0; i < 19; i++) native(2403 + pr(12), -3 + pr(6), 'dance', pr(TAU));
     } else if (id === 'dealer' || id === 'shop' || id === 'yard' || id === 'villa' || id === 'home') {
-      const preview = vehicle(profile.garage[profile.car], false);
+      const parked = profile.west?.rides?.[id];
+      const preview = vehicle(profile.garage[profile.owned.includes(parked) ? parked : profile.car], false);
       group.add(preview);
       preview.position.set(-3, 0.01, -0.5);
       preview.rotation.y = -0.91;
