@@ -609,6 +609,7 @@ function changeSetting(t) {
   if (ext.setting?.(t)) return;
   if (['quality', 'weather', 'sky', 'traffic', 'follow'].includes(t.id)) {
     profile[t.id] = +t.value;
+    if (t.id === 'weather') profile.storm = false;
     save();
     resize();
     return;

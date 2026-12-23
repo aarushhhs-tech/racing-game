@@ -14,7 +14,7 @@
       r = body.at(-1)[0],
       y = body[2][3] + 0.04,
       z = body.at(-2)[3] + 0.05,
-      lampSet = [],
+      lampSet = obj.children.filter((o) => o.material === material(0xcbf7ff, false) && o.position.z < f),
       signals = [],
       hinges = [];
     const pivot = (x, h, d) => {
@@ -168,7 +168,7 @@
     return oldKey?.(code);
   };
   const oldTick = ext.tick;
-  let nextThunder = 0;
+
   ext.tick = (dt) => {
     oldTick(dt);
     if (state !== 'drive') {
@@ -205,15 +205,5 @@
         : ext.roadNotice?.() || '';
     $('motorNotice').hidden = !note;
     if (note) $('motorNotice').textContent = note;
-    if (profile.storm && profile.weather === 2 && worldTime > nextThunder) {
-      nextThunder = worldTime + 10 + Math.random() * 18;
-      if (profile.cinema && !calm && p.y >= 0)
-        hud.animate([{ backgroundColor: '#c9ddff52' }, { backgroundColor: 'transparent' }], {
-          duration: 580,
-        });
-      setTimeout(() => {
-        if (state === 'drive' && profile.storm) noise(1.45, 0.073);
-      }, 800);
-    }
   };
 })();

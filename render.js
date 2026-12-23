@@ -242,7 +242,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
-const dawnColor=new T.Color(0x8eb4e7);
+const dawnColor = new T.Color(0x8eb4e7);
 function render(viewCar, blur = 0) {
   const w = profile.weather,
     q = profile.quality;
@@ -251,10 +251,12 @@ function render(viewCar, blur = 0) {
   let cutoff = [246, 390, 565][q] + 1100 * elevated;
   for (let m of blocks) {
     let sphere = m.boundingSphere;
-    m.visible = cam.position.distanceToSquared(sphere.center) < (sphere.radius+cutoff+(m.visible?35:0))**2;
+    m.visible =
+      cam.position.distanceToSquared(sphere.center) < (sphere.radius + cutoff + (m.visible ? 35 : 0)) ** 2;
   }
-  const signRange=[102,150,196][q];
-  for(const o of ads3D)o.visible=cam.position.distanceToSquared(o.position)<(signRange+(o.visible?16:0))**2;
+  const signRange = [102, 150, 196][q];
+  for (const o of ads3D)
+    o.visible = cam.position.distanceToSquared(o.position) < (signRange + (o.visible ? 16 : 0)) ** 2;
   scene.fog.color.set(w === 3 ? 0x5d617c : 0x262457);
   skyDome.material.uniforms.haze.value = [0, 0.08, 0.3, 0.73][w];
   let sky = skyDome.material.uniforms,
@@ -300,17 +302,21 @@ function render(viewCar, blur = 0) {
   f.time.value = worldTime;
   f.drops.value = q && rain.visible ? (w === 2 ? 1 : 0.45) : 0;
   // lightning in heavy rain, with thunder a moment later
-  if (w === 2 && worldTime > nextBolt) {
+  if (profile.storm && w === 2 && worldTime > nextBolt) {
     nextBolt = worldTime + 9 + Math.random() * 16;
     boltAt = worldTime;
     thunderAt = worldTime + 0.6 + Math.random();
   }
+  if (!profile.storm || w !== 2) thunderAt = 0;
   if (thunderAt && worldTime > thunderAt) {
     noise(1.8, 0.16);
     thunderAt = 0;
   }
   const since = worldTime - boltAt;
-  f.flash.value = w === 2 && !calm && since >= 0 && since < 1.6 ? Math.exp(-since * 5) : 0;
+  f.flash.value =
+    profile.storm && profile.cinema && w === 2 && !calm && since >= 0 && since < 1.6
+      ? Math.exp(-since * 5)
+      : 0;
   finishPass.uniforms.strength.value = q === 0 ? 0.55 : 1;
   renderer.setRenderTarget(null);
   renderer.render(postScene, ortho);

@@ -90,6 +90,33 @@
     batch(-1940 + i * 18, 3, 150, 1.5, 6, 1.5, 0x425675);
     batch(-1940 + i * 18, 1.25, 152, 2, 2.5, 1.5, 0xf08b37);
   }
+  // Paved forecourts, street lighting and the supports below the ramp slabs.
+  for (const [x, z, w, l] of [
+    [-2220, 183, 124, 25],
+    [-2182, 232, 56, 40],
+    [-1940, 160, 68, 58],
+    [-2270, 213, 26, 58],
+  ]) {
+    batch(x, -0.1, z, w, 0.18, l, 0x2c3649);
+  }
+  for (let x = -2050; x <= -1760; x += 38)
+    for (let s of [-1, 1]) {
+      const z = 200 + s * 17;
+      if (surface({ x, z }).edge < 1) continue;
+      batch(x, 4.4, z, 0.18, 8.8, 0.18, 0x526984);
+      batch(x, 8.8, z - s * 1.8, 0.15, 0.17, 3.7, 0x71839f);
+      batch(x, 8.67, z - s * 3.3, 0.88, 0.16, 1.44, 0xffdd9f);
+    }
+  for (const z of [200, 230]) {
+    batch(-2300, 3.21, z, 60.5, 0.48, 12.5, 0x43536c, 0, unlit, 0, -Math.atan2(7, 60));
+    for (let x = -2325; x < -2275; x += 10) {
+      const h = ((-2270 - x) * 7) / 60 - 0.48;
+      batch(x, h / 2, z, 1.6, h, 9, 0x445472, 0, unlit, 0, 0, false);
+    }
+    for (const s of [-1, 1])
+      batch(-2300, 3.54, z + s * 5.5, 60.4, 0.024, 0.14, 0xb9d7ef, 0, unlit, 0, -Math.atan2(7, 60));
+  }
+  for (const s of [-1, 1]) batch(-2271, 2.65, 200 + s * 6.85, 0.28, 5.3, 0.28, 0x63738b);
   // Two independent ramps join a covered lower deck to a rooftop car park.
   for (const z of [200, 230]) {
     road(
