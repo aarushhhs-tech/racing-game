@@ -185,6 +185,7 @@
       '</b><p>' +
       (d.day === today() ? 'Daily challenge complete' : featured()[1] + ' • $2,500 + 50 REP') +
       '</p></div><div class=tiles>' +
+      tile('plus', 'Westline', 'New activities and vehicle controls', 'NEW', 'spotlight') +
       tile('phone', 'Phone', 'Contacts, businesses and cruise mode') +
       tile('fast~15', 'Mesa Park GP', 'Raceway • Two laps, 10.08 km') +
       tile('fast~1', 'Laser Line', 'Drag • Shift with Q / E') +
@@ -461,6 +462,7 @@
       '</b><span>' +
       ((d.meters || 0) / 1000).toFixed(2) +
       ' km today</span></div><div class=tiles>' +
+      tile('plus', 'Westline', 'Track, garage and street challenges') +
       tile('quick', 'Quick play', 'Choose a short session') +
       tile('avatar', 'Wardrobe', 'Change your look') +
       tile('radio', 'Music', 'Spotify') +

@@ -302,7 +302,7 @@
     let a = p.yaw + relative;
     let x = p.x - sin(a) * back + cos(p.yaw) * side,
       z = p.z + cos(a) * back + sin(p.yaw) * side;
-    for (let i = 0; i < 8 && obstruction(x,z,p.y+height,.35); i++) {
+    for (let i = 0; i < 8 && obstruction(x, z, p.y + height, 0.35); i++) {
       x = mix(x, p.x, 0.18);
       z = mix(z, p.z, 0.18);
     }
@@ -364,7 +364,9 @@
             ? 'RIVAL &nbsp; / &nbsp; ' + r.e.boss
             : rivals.length
               ? rivals.map((a) => a.name).join(' &nbsp; / &nbsp; ')
-              : 'TARGET &nbsp; / &nbsp; ' + r.e.goal + ' PTS',
+              : r.e.solo
+                ? 'SOLO  •  MESA PARK'
+                : 'TARGET &nbsp; / &nbsp; ' + r.e.goal + ' PTS',
         );
     }
     if (t < -3) {
@@ -637,6 +639,7 @@
       capture = false;
       renderer.domElement.toBlob((blob) => {
         if (!blob) return;
+        ext.photoCredit?.();
         let link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
         link.download = 'Apex-Shift-' + Date.now() + '.png';

@@ -326,7 +326,7 @@ function beginRace(e) {
   particles.length = 0;
   for (let i = 0; i < n; i++) {
     let style = { ...rivalStyles[e.opponent ?? i] };
-    if (e.boss) Object.assign(style, { name: e.boss, speed: 54, corner: 1.12, accel: 10, color: '#ff2478' });
+    if (e.boss && e.opponent==null) Object.assign(style, { name: e.boss, speed: 54, corner: 1.12, accel: 10, color: '#ff2478' });
     let lane = n === 1 ? -gap : [-1.5 * gap, -0.5 * gap, 1.5 * gap][i];
     let model = rivalPool[i];
     model.visible = true;

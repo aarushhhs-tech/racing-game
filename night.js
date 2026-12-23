@@ -52,6 +52,7 @@
           : 'Finish a career race for today’s bonus of $2,000.',
       ) +
       '<div class=tiles>' +
+      item('plus', 'Westline', 'Track, golf, getaway and crews', 'NEW', 'spotlight') +
       item('phone', 'Phone', 'Contacts, businesses and preferences', 'U') +
       item('rally', 'Pulse rally', 'Arcade • Keep the ball in play') +
       item('avatar', 'Your character', 'Outfit, hair, accessories & name') +
