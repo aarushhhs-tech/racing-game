@@ -162,6 +162,7 @@ function roadStrip(points, width, id, lines = true) {
         byCell.get(key).push(e);
       }
     if (!lines) continue;
+    if(len<25&&id===0){batch((a.x+b.x)/2,.039,(a.z+b.z)/2,.15,.042,len*.65,0xfacf79,-yaw);continue}
     let cut = id === 4 ? 0 : id === 3 ? 0 : 12,
       run = len - cut * 2,
       mid = along(pathLen([a, b]), len / 2);
@@ -392,44 +393,22 @@ function cornerArt(x, z, side, id) {
   }
 }
 function downtown() {
-  for (let i = -2; i < 2; i++)
-    for (let j = -3; j < 3; j++) {
-      const x = i * 140,
-        z = j * 140;
-      for (let a = 0; a < 3; a++)
-        for (let b = 0; b < 3; b++) {
-          if (a === 1 && b === 1) continue;
-          let bx = x + 31 + a * 39,
-            bz = z + 31 + b * 39;
-          building(bx, bz, 35, 35, 18 + rand() * 69 + (a === 1 ? 29 : 0), 0);
-          if (a !== 1) {
-            let side = a === 0 ? 1 : -1;
-            cornerArt(bx - side * 18.1, bz, side, 0);
-          }
-          if (b !== 1 && rand() < 0.66)
-            sign(
-              bx,
-              8,
-              bz + (b ? 18 : -18),
-              b ? 0 : PI,
-              19,
-              4.5,
-              pick(ads),
-              '#1a0d31',
-              pick(['#2affff', '#ff3b92', '#b39aff']),
-            );
-        }
-    }
   for (let i = -3; i <= 3; i++)
     for (let j = -3; j <= 3; j++) {
       let x = i * 140,
         z = j * 140;
       if (j < 3)
-        roadStrip([point(x, z), point(x, z + 140)], i === -3 ? 6.7 : 10.8, i === 3 ? 2 : i === -3 ? 1 : 0);
+        roadStrip(coreLink(false,x,z), i === -3 ? 6.7 : 10.8, i === 3 ? 2 : i === -3 ? 1 : 0);
       if (i < 3)
-        roadStrip([point(x, z), point(x + 140, z)], i === -3 ? 7.4 : 10.8, i === 2 ? 2 : i === -3 ? 1 : 0);
+        roadStrip(coreLink(true,x,z), i === -3 ? 7.4 : 10.8, i === 2 ? 2 : i === -3 ? 1 : 0);
       if (i === -3 || i === 3) continue;
-      if (j < 3) for (let s of [-1, 1]) for (let k = 0; k < 4; k++) lampPost(x + s * 15, z + 17 + 35 * k);
+      if (j < 3) {
+       const path=pathLen(coreLink(false,x,z));
+       for(let s of [-1,1])for(let k=0;k<4;k++){
+        const p=along(path,path.length*(k+.5)/4,s*15);
+        if(surface(p).edge>.4)lampPost(p.x,p.z)
+       }
+      }
       for (let k = -5; k <= 5; k++)
         for (let s of [-1, 1]) {
           batch(x + 1.58 * k, 0.028, z + s * 12, 0.81, 0.034, 2.25, 0x8d95b2);
@@ -624,6 +603,7 @@ function avenue(x, z) {
   return 0;
 }
 downtown();
+buildMetro();
 alleys();
 docks();
 // The central towers stand in the courtyards inside the downtown blocks.
@@ -648,13 +628,6 @@ function skyline() {
       batch(x, h + 47, z, 3, 3, 3, 0xff1956);
     }
   }
-  for (let i = -2; i < 2; i++)
-    for (let j = -3; j < 2; j++) {
-      const x = i * 140 + 70,
-        z = j * 140 + 70;
-      let h = i === 0 && j === -2 ? 338 : 120 + rng() * 172;
-      tower(x, z, 38, h, neon[floor(rng() * neon.length)]);
-    }
   for (let x = -460; x <= 472; x += 47) {
     if (abs(x) < 30) continue;
     tower(x, -459 - rng() * 43, 22 + rng() * 19, 96 + rng() * 158, neon[floor(rng() * neon.length)]);
@@ -947,7 +920,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
   const clear = (x, z, gap) => surface({ x, z }).edge > gap && !venues.some(([a, b]) => Math.hypot(x - a, z - b) < 55);
   for (let x = -590; x <= 570; x += 34)
     for (let z = -1000; z <= 540; z += 34) {
-      if (!clear(x, z, 24)) continue;
+      if ((abs(x)<286&&abs(z)<432)||!clear(x, z, 24)) continue;
       if (rng() < 0.2) {
         batch(x, 0.15, z, 28, 0.3, 28, 0x1f5a43);
         for (let k = 0; k < 6; k++) {
@@ -1202,4 +1175,5 @@ function prepareCity() {
   }
   flushWorld();
 }
+const mesaCircuit=buildSpeedway();
 prepareCity();

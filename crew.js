@@ -14,7 +14,7 @@
     outgoing = 0;
   const connected = () => wire?.readyState === 'open';
   const course = () => events[0];
-  const choices = [0, 1, 13, 14];
+  const choices = [0, 1, 13, 14, 15];
   let track = 0;
   function challengeCard() {
     const time = profile.results[0],

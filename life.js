@@ -129,7 +129,7 @@ function initLife() {
   for (let i = -2; i <= 2; i++) {
     for (let z of [-365, -193, 75, 223]) {
       let p = { x: i * 140 - 9.66, z, y: 0, yaw: 0 };
-      if (dist(home, p) < 50) continue;
+      if (dist(home, p) < 50 || surface(p).edge > 0) continue;
       let o = vehicle(
         { ...profile.garage[pick([1, 4, 9, 12])], color: pick(['#7967df', '#f8d060', '#527db1', '#cc4747']) },
         false,
@@ -142,23 +142,27 @@ function initLife() {
   for (let axis = 0; axis < 2; axis++)
     for (let i = -3; i <= 3; i++)
       for (let dir of [-1, 1]) {
-        let coords = axis
-          ? [
-              [dir * -420, i * 140],
-              [dir * 420, i * 140],
-            ]
-          : [
-              [i * 140, dir * 420],
-              [i * 140, dir * -420],
-            ];
-        const path = rawPath(...coords);
+        let points = [],
+          crossings = [0];
+        for (let k = -3; k < 3; k++) {
+          const chunk = coreLink(!!axis, 140 * (axis ? k : i), 140 * (axis ? i : k));
+          points.push(...chunk.slice(points.length ? 1 : 0));
+          crossings.push(crossings.at(-1) + pathLen(chunk).length);
+        }
+        if ((axis && dir < 0) || (!axis && dir > 0)) {
+          points.reverse();
+          const length = crossings.at(-1);
+          crossings = crossings.reverse().map((s) => length - s);
+        }
+        const path = pathLen(points);
         for (let slot = 0; slot < 4; slot++) {
           let a = {
             path,
             axis,
             i,
             dir,
-            s: slot * 210 + rand() * 143,
+            crossings,
+            s: (slot * path.length) / 4 + rand() * 143,
             lane: i === -3 ? 4 : 7.12,
             cruise: 11 + rand() * 6,
             v: 0,
@@ -257,8 +261,8 @@ function simulateTraffic(dt) {
       const turn = abs(delta(along(a.path, (a.s + 12) % a.path.length).yaw - a.yaw));
       if (turn > 0.35) room = min(room, 7);
     } else if (!a.express) {
-      let n = Math.ceil(a.s / 140),
-        gap = n * 140 - a.s,
+      let n = a.crossings.findIndex((d) => d >= a.s),
+        gap = a.crossings[n] - a.s,
         j = (n - 3) * a.dir * (a.axis ? 1 : -1);
       let light = lightState(a.axis ? j : a.i, a.axis ? a.i : j, a.axis);
       if (gap >= 16 && (light === 0 || (light === 1 && gap - 16 > (a.v * a.v) / 11))) room = gap - 16;
@@ -266,7 +270,7 @@ function simulateTraffic(dt) {
       for (let m = base; m < base + 4; m++)
         if (m !== k) {
           let other = traffic[m],
-            d = (other.s - a.s + 840) % 840;
+            d = (other.s - a.s + a.path.length) % a.path.length;
           if (d > 0) room = min(room, d - 6.5);
         }
     }

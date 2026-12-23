@@ -186,6 +186,7 @@
       (d.day === today() ? 'Daily challenge complete' : featured()[1] + ' • $2,500 + 50 REP') +
       '</p></div><div class=tiles>' +
       tile('phone', 'Phone', 'Contacts, businesses and cruise mode') +
+      tile('fast~15', 'Mesa Park GP', 'Raceway • Two laps, 10.08 km') +
       tile('fast~1', 'Laser Line', 'Drag • Shift with Q / E') +
       tile('fast~13', 'Broadway Run', 'One-way sprint') +
       tile('find~casino', 'Lucky Gate', 'Visit the casino floor') +

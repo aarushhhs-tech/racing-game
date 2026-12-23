@@ -89,6 +89,7 @@ eventDef(
   130,
 );
 
+eventDef(0, 'Mesa Park GP', 'Circuit', mesaCircuit, 2, 42000, 250);
 const rivalStyles = [
   { name: 'Nova', speed: 44, corner: 0.78, accel: 7.8, color: '#ff3765', label: 'late braker' },
   { name: 'Echo', speed: 42, corner: 1.12, accel: 7.3, color: '#fba638', label: 'corner specialist' },
@@ -284,7 +285,7 @@ function beginRace(e) {
     const t = route.lengths[i];
     if (
       i === route.points.length - 1 ||
-      t - (checkpoints.at(-1) || 0) >= 68 ||
+      t - (checkpoints.at(-1) || 0) >= (route === mesaCircuit ? 28 : 68) ||
       dist(route.points[i], route.points[i + 1]) > 58
     )
       checkpoints.push(t);
@@ -644,9 +645,9 @@ function driveStep(dt, input) {
   p.x += sin(heading) * dt * v;
   p.z -= cos(heading) * dt * v;
   let q = surface(p);
-  if (q.edge > -0.98 && p.x < -600) {
+  if (q.edge > -0.98 && p.x < -600 && !(p.z > 1230 && p.x < -1010)) {
     // Off-road: free to roam, but the grass slows you down.
-    p.x = max(-1850, p.x);
+    p.x = max(-2490, p.x);
     p.z = clamp(p.z, -1000, 2300);
     p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
     // Dirt mounds every so often launch the car.

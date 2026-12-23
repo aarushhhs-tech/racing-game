@@ -2,6 +2,12 @@
 
 Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
 
+## The core and Mesa Park
+
+Press **M → Core** to see the rebuilt downtown. The bronze avenues join the original streets at angles. Use Places to route to Beacon Deck, Meridian Arts Hall, Juniper Gardens or Solstice Arena. These are exterior landmarks. The street plan draws on the angled districts and street grid in the [Visit Dallas map](https://visit-dallas.s3.amazonaws.com/images/PDFs/2024-Downtown-Dallas-Map.pdf).
+
+Choose **Quick play → Mesa Park GP** for two 5.04 km laps with three rivals. Or choose **M → Races → Mesa Park GP → Set GPS** to drive the western approach road and explore the circuit in free roam. Look for the checkerboard, the shaded grandstand and the glass pit building. The garages are scenery. Use the 150, 100 and 50 boards to judge your braking into the first turn.
+
 ## City map and night markets
 
 Press **M** for the city map. Choose **Races**, **Places** or **Markets**. Pick a destination from the list or tap a marker. Use the mouse wheel or + and − to zoom, drag to pan, **Me** to center on your position and **All** to see both islands and the mainland. Tap an unmarked road and choose **Set GPS** to route to your own pin. List distances are straight-line estimates.
@@ -40,7 +46,7 @@ For music, press **P**, paste a Spotify track, playlist or album link, then star
 
 Both players should open **T → Friends** on the same version. One chooses **Host** and shares the invitation privately. The other pastes it, chooses **Join** and sends the reply code back. The host pastes that reply and chooses **Connect**. Keep the Friends panel open on both devices until the session starts.
 
-Cruise with a purple non-contact car and map marker or challenge a friend on Prism Grand Prix, Laser Line, Broadway Run or Midtown Loop. Each device simulates its own traffic, AI and timer. Race results compare elapsed times. The direct WebRTC connection uses Cloudflare STUN for discovery and may expose your IP address to your peer. Only pair with someone you trust. There’s no public lobby, relay server or shared account. If live connections are blocked, use **Race a time** instead.
+Cruise with a purple non-contact car and map marker or challenge a friend on Prism Grand Prix, Laser Line, Broadway Run, Midtown Loop or Mesa Park GP. Each device simulates its own traffic, AI and timer. Race results compare elapsed times. The direct WebRTC connection uses Cloudflare STUN for discovery and may expose your IP address to your peer. Only pair with someone you trust. There’s no public lobby, relay server or shared account. If live connections are blocked, use **Race a time** instead.
 
 ## Street career
 
@@ -106,7 +112,7 @@ Press a button after connecting a controller to activate it in the browser. Race
 
 Open index.html in a WebGL-capable browser or serve the folder with `python -m http.server 8000` and open [localhost](http://localhost:8000/). No build step or external asset downloads are required. Three.js is included under the [MIT license](THREE-LICENSE.txt). The car geometry, city, textures, post-processing and sounds are generated in code.
 
-Run `node tests/smoke.cjs` from the project root for a headless simulation of all 15 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. For browser tests, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then run `python tests/browser.py`. Set the CHROMIUM environment variable to use a locally installed browser instead. This creates an isolated browser context and tests WebGL rendering, menus, mini-games, career isolation, a drag race, replay, challenges, time codes and all venue entrances. Physical controllers, live network pairing and Spotify playback require separate checks.
+Run `node tests/smoke.cjs` from the project root for a headless simulation of all 16 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. For browser tests, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then run `python tests/browser.py`. Set the CHROMIUM environment variable to use a locally installed browser instead. This creates an isolated browser context and tests WebGL rendering, menus, mini-games, career isolation, a drag race, replay, challenges, time codes and all venue entrances. Physical controllers, live network pairing and Spotify playback require separate checks.
 
 
 Run `python tests/lifestyle.py` to check character changes, casino outcomes, property decor, shopping, manual driving and Quick play. Run `python tests/pair.py` to check invitations and a synchronized course selection across two tabs. It substitutes a local browser channel for WebRTC, so NAT traversal and internet connectivity still require testing on separate devices.

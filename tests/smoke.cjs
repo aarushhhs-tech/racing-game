@@ -36,6 +36,7 @@ for (const filename of [
   'core.js',
   'render.js',
   'cars.js',
+  'metro.js',
   'world.js',
   'game.js',
   'life.js',

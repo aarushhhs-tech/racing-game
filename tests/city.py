@@ -32,7 +32,7 @@ def exercise(page):
           return renderer.getContext().getError()===0 && Number.isFinite(cam.position.y)
         """)
 
-    verify("return state==='home' && events.length===15")
+    verify("return state==='home' && events.length===16")
     js("profile.quality=0;resize();profile.sound=false;profile.cinema=true")
     js("initial=false;$('loading').hidden=true;action('map')")
     verify("""return ext.markets.length===8 && traffic.filter(a=>a.fleet).length===146
@@ -59,6 +59,10 @@ def exercise(page):
     verify("action('map');action('layer~1');action('atlasHere');return !!$('mapCanvas')")
     js("action('layer~0');action('event1');action('race')")
     verify("return race.e.id===1")
+    verify("""press('Escape');action('abandon');action('map');action('layer~1');action('atlasCore');
+        return $('eventlist').textContent.includes('Beacon Deck')""")
+    verify("""action('layer~0');action('event15');action('route');return gps===events[15].start""")
+    verify("""place(gps);interact();action('race');return race.e.route===mesaCircuit && rivals.length===3""")
     print('City checks passed')
 
 if __name__ == "__main__":

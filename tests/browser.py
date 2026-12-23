@@ -32,7 +32,7 @@ def exercise(page):
           return renderer.getContext().getError()===0 && Number.isFinite(cam.position.y)
         """)
 
-    verify("return state==='home' && events.length===15")
+    verify("return state==='home' && events.length===16")
     js("profile.quality=0;resize();profile.sound=false;profile.cinema=true")
     draw()
     page.keyboard.press("t")
@@ -107,7 +107,7 @@ def exercise(page):
     for key in ["custom", "championship", "scrap"]:
         js("k=>{action('night');action('n-run~'+k)}", key)
         verify("return state==='drive' && !!race.e.custom && race.e.route.length>1")
-        verify("press('Escape');action('abandon');return !race&&state==='drive'&&events.length===15")
+        verify("press('Escape');action('abandon');return !race&&state==='drive'&&events.length===16")
     print("Tuning, jobs and challenge entry and exit passed")
 
     venues = js("sites.map(s=>s.id)")

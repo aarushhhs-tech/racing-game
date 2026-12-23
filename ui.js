@@ -234,13 +234,15 @@ function raceScreen() {
       let l = lockReason(a),
         done = profile.won.includes(i);
       return (
-        (!i || events[i - 1].d !== a.d
-          ? '<div class=eyebrow>' +
-            cityNames[a.d] +
-            ' ' +
-            (profile.rep < thresholds[a.d] ? ' / ' + thresholds[a.d] + ' REP' : '') +
-            '</div>'
-          : '') +
+        (a.route === mesaCircuit
+          ? '<div class=eyebrow>Southwest • Motorsport</div>'
+          : !i || events[i - 1].d !== a.d
+            ? '<div class=eyebrow>' +
+              cityNames[a.d] +
+              ' ' +
+              (profile.rep < thresholds[a.d] ? ' / ' + thresholds[a.d] + ' REP' : '') +
+              '</div>'
+            : '') +
         btn(
           'event' + i,
           '<span>' +
@@ -270,6 +272,9 @@ function raceScreen() {
       Drift: 'Hold Space while turning. Score ' + e.goal + ' points and finish.',
       Highway: 'Race through traffic. Draft and make close passes to refill nitro.',
     }[e.type];
+  if (e.route === mesaCircuit)
+    desc =
+      'Two laps • 5.04 km each. Brake at the boards for Turn 1. Follow the red and white curbs through the esses.';
   if (e.laps === 1 && e.type === 'Circuit') desc = 'One lap. Brake early for tight alley corners.';
   return (
     '<div id=eventlist class=eventlist>' +
@@ -738,6 +743,11 @@ function drawMap(small) {
       ctx.fillStyle = color;
       ctx.fill();
     }
+  for (const a of downtownParks) {
+    const [x, y] = xy(a);
+    ctx.fillStyle = a.c === 0x235745 ? '#217759' : '#8d6c78';
+    ctx.fillRect(x - (a.w * scale) / 2, y - (a.l * scale) / 2, a.w * scale, a.l * scale);
+  }
   ctx.fillStyle = '#3a4570';
   for (let [x, z, bw, bl] of footprints) {
     if (small && abs(x - p.x) + abs(z - p.z) > 660) continue;
@@ -755,6 +765,9 @@ function drawMap(small) {
       max(1.8, scale * a.width * 1.7),
     );
   }
+  if (!small || (abs(p.x) < 820 && abs(p.z) < 930))
+    for (const path of expressWays) line(path.points, '#b9864d', max(1.8, scale * 9));
+  if (!small || (p.x < -780 && p.z > 970)) line(mesaCircuit.points, '#fc795f', max(2, scale * 14));
   if (!small) {
     ext.drawAtlas({ ctx, xy, w, h, line, dot, p, scale });
     ctx.restore();
@@ -818,7 +831,9 @@ function hudUpdate() {
   let card =
     '<small class=cyan>' +
     (p.x < -600
-      ? 'Outback'
+      ? p.x < -1000 && p.z > 1200
+        ? 'Mesa Park'
+        : 'Outback'
       : p.y < -6
         ? 'B1 • Car meet'
         : p.z > 1120

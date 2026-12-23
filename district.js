@@ -179,7 +179,8 @@ for (let i = -2; i <= 2; i++)
   for (let j = -3; j < 3; j++) {
     const x = i * 140 + (j % 2 ? -11.9 : 11.9),
       z = j * 140 + 45;
-    if (sites.some((s) => hypot(x - s.x, z - s.z) < 23)) continue;
+    if (coreBends.has('V:' + i * 140 + ':' + j * 140) || sites.some((s) => hypot(x - s.x, z - s.z) < 23))
+      continue;
     batch(x, 0.53, z, 0.7, 0.18, 3.6, 0x895f51);
     batch(x, 0.33, z, 0.21, 0.5, 3.4, 0x444262);
     native(x, z - 0.65, 'sit', x < i * 140 ? PI / 2 : -PI / 2);
@@ -190,7 +191,10 @@ batch(0, -0.57, 766, 1280, 0.7, 357, 0x222036);
 batch(0, -0.68, 963, 1390, 0.75, 104, 0xa06f5e);
 batch(0, -1.04, 1058, 1900, 1.1, 121, 0x134364);
 // Bridge towers where the country road crosses the channel to Midtown.
-for (let [x, z] of [[-857, 1065], [-883, 1075]]) {
+for (let [x, z] of [
+  [-857, 1065],
+  [-883, 1075],
+]) {
   batch(x, 17, z, 2.4, 34, 2.4, 0x8792b4);
   batch(x, 34.5, z, 3.4, 1, 3.4, 0xff537d);
 }

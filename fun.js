@@ -1,7 +1,18 @@
 // Quick things to do while cruising: neon orbs, and speed cameras.
 (() => {
   profile.fun ??= { orbs: [], traps: {} };
-  const spots = streets.filter((s, i) => i % 6 === 2).slice(0, 30);
+  const spots = streets
+    .filter(
+      (s) =>
+        s.len > 45 &&
+        ![
+          [0, -210],
+          [-140, 210],
+          [280, 70],
+        ].some(([x, z]) => hypot((s.a.x + s.b.x) / 2 - x, (s.a.z + s.b.z) / 2 - z) < 20),
+    )
+    .filter((s, i) => i % 4 === 2)
+    .slice(0, 30);
   const mid = (s, t) => point(s.a.x + (s.b.x - s.a.x) * t, s.a.z + (s.b.z - s.a.z) * t);
   const orbGeo = new T.OctahedronGeometry(0.9),
     orbMat = new T.MeshBasicMaterial({ color: 0xff4fd8 }),

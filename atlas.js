@@ -3,6 +3,8 @@
   const markets = ext.markets;
   const places = [
     ...sites,
+    ...coreLandmarks,
+    { ...mesaCircuit.points[0], name: 'Mesa Park GP', info: 'Raceway • Start and finish', c: '#ff956b' },
     { ...home, name: 'Home garage', info: 'Garage and starting point', c: '#bbff58' },
     { ...meetSpot, name: 'Underground meet', info: 'B1 ramp • Car meet', c: '#ff6bb0' },
   ];
@@ -79,6 +81,7 @@
       '<section class="panel mapbox atlas"><div class=cartography><canvas id=mapCanvas aria-label="Port Luma • drag to pan, click to select a road"></canvas><div class="tools">' +
       btn('atlasIn', '+', 'ghost', 'aria-label="Zoom in"') +
       btn('atlasOut', '−', 'ghost', 'aria-label="Zoom out"') +
+      btn('atlasCore', 'Core') +
       btn('atlasHere', 'Me') +
       btn('atlasFit', 'All') +
       '</div><small class=mapTip>Drag to pan　 /　 Tap a road to drop a pin</small></div><div class=events><div class=row><h2>Port Luma</h2>' +
@@ -112,13 +115,17 @@
       '</div></div></div></section>'
     );
   };
-  const previous = ext.action;
-  ext.action = (id) => {
-    if (id === 'map') {
+  const screen = ext.screen;
+  ext.screen = (next) => {
+    screen?.(next);
+    if (next === 'map') {
       mode = 0;
       pin = center = null;
       zoom = 1;
     }
+  };
+  const previous = ext.action;
+  ext.action = (id) => {
     if (state !== 'map') return previous(id);
     if (id.startsWith('layer~')) {
       mode = +id.split('~')[1];
@@ -142,6 +149,10 @@
       case 'atlasFit':
         center = null;
         zoom = 1;
+        drawMap(false);
+        break;
+      case 'atlasCore':
+        focus(point(0, -20), 5);
         drawMap(false);
         break;
       case 'atlasHere':
@@ -315,9 +326,22 @@
         12,
         true,
       );
+    if (zoom >= 3) {
+      for (const [x, z, n] of [
+        [-210, -212, 'ARTS ROW'],
+        [-68, -202, 'JUNIPER'],
+        [210, 212, 'ARENA'],
+        [70, -355, 'BEACON'],
+        [-207, 66, 'OLD EXCHANGE'],
+        [70, 78, 'BANK ROW'],
+        [60, 392, 'SOUTH GATE'],
+      ])
+        label(...xy(point(x, z)), n, '#c7ecd8', 10);
+    }
     if (zoom >= 2)
       for (let a of hits) if (a.x !== tx || a.y !== ty) label(a.x, a.y - 21, a.name, '#f2f5ff', 10);
     for (let [x, z, n] of [
+      [-1750, 1640, 'MESA PARK GP'],
       [-145, -1110, 'CLOUDRISE'],
       [-1330, -420, 'WEST HILLS'],
       [-1440, 565, 'LAKE COUNTRY'],

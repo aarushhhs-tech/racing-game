@@ -32,7 +32,7 @@ def exercise(page):
           return renderer.getContext().getError()===0 && Number.isFinite(cam.position.y)
         """)
 
-    verify("return state==='home' && events.length===15")
+    verify("return state==='home' && events.length===16")
     js("profile.quality=0;resize();profile.sound=false;profile.cinema=true")
     print("Checking lifestyle features")
     js("initial=false;$('loading').hidden=true")

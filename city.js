@@ -161,7 +161,7 @@
     }
   for (let i = -2; i <= 2; i++)
     for (let j = -3; j < 3; j++) {
-      const path = old(i * 140, j * 140 + 70);
+      const path = pathLen(coreLink(false, i * 140, j * 140));
       populate(path, 12.93, 5);
       if (
         stops.some((p) => dist(p, along(path, 70)) < 35) ||
@@ -180,6 +180,12 @@
     }
   for (let i = 1; i < coastal.points.length; i++)
     populate(pathLen(coastal.points.slice(i - 1, i + 1)), 13.7, 5);
+  for (const path of expressWays) populate(path, 7.3, Math.ceil(path.length / 17));
+  for (const site of coreLandmarks) {
+    const { x, z } = site;
+    for (let i = 0; i < 8; i++)
+      native(x + (i % 2 ? 11.7 : -11.7), z + 3.6 * i - 11, i % 2 ? 'chat' : 'phone', i * 1.88);
+  }
   flushWorld();
   // Closed loops use the same traffic models, collision and density settings as the original grid.
   // Round the lane centerline through junctions so commuters do not jump sideways on turns.

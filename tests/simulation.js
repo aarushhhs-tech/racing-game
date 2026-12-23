@@ -10,7 +10,13 @@ function menuOff() {}
 profile.sound = false;
 setVehicle(1);
 place(home);
-assert.equal(events.length, 15);
+assert.equal(events.length, 16);
+assert.ok(mesaCircuit.length > 5000 && dist(mesaCircuit.points[0], mesaCircuit.points.at(-1)) < 0.01);
+assert.ok(coreLandmarks.length >= 4);
+assert.ok(routeTo(home, events[15].start).length > 15);
+for (const a of traffic.filter((a) => a.crossings))
+  for (let d = 0; d < a.path.length; d += 10)
+    assert.ok(surface(along(a.path, d, a.lane)).edge < 1, 'Traffic lane left the road');
 assert.equal(lockReason(events[0]), '');
 assert.ok(lockReason(events[2]));
 assert.ok(lockReason(events[3]));
@@ -75,7 +81,7 @@ for (const e of events) {
   race.t = 0.01;
   const cash = profile.cash,
     rep = profile.rep;
-  for (let i = 0; i < 180 * 60 && state === 'drive'; i++) {
+  for (let i = 0; i < (e.route === mesaCircuit ? 420 : 180) * 60 && state === 'drive'; i++) {
     const d = targetDistance(),
       path = e.route,
       p = along(path, d),
