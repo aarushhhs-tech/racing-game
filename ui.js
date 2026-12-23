@@ -299,7 +299,12 @@ function raceScreen() {
 function preferences() {
   return shell(
     'Settings',
-    '<label class=row>Graphics<select id=quality>' +
+    '<label class=row>Controller layout<select id=padLayout>' +
+      selectOptions(controllers.layouts, profile.padLayout || 0) +
+      '</select></label><p id=padHelp>' +
+      controllers.help() +
+      '</p>' +
+      '<label class=row>Graphics<select id=quality>' +
       selectOptions(qualities, profile.quality) +
       '</select></label><label class=row>Chase camera<select id=follow>' +
       selectOptions(['Smooth', 'Tight', 'Relaxed'], profile.follow || 0) +
@@ -316,7 +321,7 @@ function preferences() {
       selectOptions(['Light', 'Regular', 'Busy', 'Empty'], profile.traffic) +
       '</select></label>' +
       btn('assist', 'Corner braking assist　' + (profile.assist === false ? 'Off' : 'On'), 'full') +
-      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>T opens the city guide. U opens your phone. G waves and Space jumps on foot. Use J to accept a street invite. V opens photo mode. P toggles radio. F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. L toggles lights. Z and X signal. Park and use O for doors, B for the hood and N for the trunk. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets and right takes a rival invite. View opens the city guide. Click the right stick for the drone. Menu pauses.</p><small>' +
+      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>T opens the city guide. U opens your phone. G waves and Space jumps on foot. Use J to accept a street invite. V opens photo mode. P toggles radio. F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. L toggles lights. Z and X signal. Park and use O for doors, B for the hood and N for the trunk. Esc pauses.</p><small>' +
       (storageOK ? 'Progress saved in this browser' : 'Local storage unavailable • session only') +
       '</small>',
   );
@@ -607,6 +612,11 @@ function changeSetting(t) {
     return;
   }
   if (ext.setting?.(t)) return;
+  if (t.id === 'padLayout') {
+    profile.padLayout = +t.value;
+    save();
+    return;
+  }
   if (['quality', 'weather', 'sky', 'traffic', 'follow'].includes(t.id)) {
     profile[t.id] = +t.value;
     if (t.id === 'weather') profile.storm = false;
@@ -849,7 +859,9 @@ function hudUpdate() {
     (p.x < -600
       ? p.x < -1000 && p.z > 1200
         ? 'Mesa Park'
-        : p.x < -1720 && abs(p.z-200)<215 ? 'Westline' : 'Outback'
+        : p.x < -1720 && abs(p.z - 200) < 215
+          ? 'Westline'
+          : 'Outback'
       : p.y < -6
         ? 'B1 • Car meet'
         : p.z > 1120
@@ -920,17 +932,29 @@ function hudUpdate() {
   else if (e?.type === 'Drag')
     cue =
       '<button data-code=KeyQ>' +
-      (u ? 'LB' : 'Q') +
+      (u ? (controllers.nintendo ? 'L' : 'LB') : 'Q') +
       ' −</button>　' +
       (player.rpm / stats.redline > 0.82 && player.gear < 6 ? 'SHIFT UP' : 'MANUAL') +
       '　<button data-code=KeyE>' +
-      (u ? 'RB' : 'E') +
+      (u ? (controllers.nintendo ? 'R' : 'RB') : 'E') +
       ' +</button>';
-  else if (race) cue = e.type === 'Drift' ? 'Slide with ' + (u ? 'X' : 'Space') + ' • Score ' + e.goal : '';
+  else if (race)
+    cue =
+      e.type === 'Drift'
+        ? 'Slide with ' + (u ? (controllers.nintendo ? 'Y' : 'X') : 'Space') + ' • Score ' + e.goal
+        : '';
   else if (police.heat) cue = police.escape > 0 ? 'Stay clear to escape' : 'Open a 95 m gap';
   else if (hit)
-    cue = '<button data-code=Enter>' + (u ? 'B' : 'Enter') + '  /  ' + escapeHTML(hit.name) + '</button>';
-  else if (foot) cue = 'F • Return　 Space • Jump　 G • Wave';
+    cue =
+      '<button data-code=Enter>' +
+      (u ? (controllers.nintendo ? 'A' : 'B') : 'Enter') +
+      '  /  ' +
+      escapeHTML(hit.name) +
+      '</button>';
+  else if (foot)
+    cue = u
+      ? '↓ Return • ' + (controllers.nintendo ? 'Y' : 'X') + ' jump • L stick wave'
+      : 'F • Return　 Space • Jump　 G • Wave';
   write('cue', ext.activeJob?.() ? '' : cue);
   write('count', race && race.t < 0.85 ? (race.t < 0 ? String(Math.ceil(-race.t)) : 'GO!') : '');
   write(
@@ -1023,17 +1047,14 @@ function focusMenu(i) {
   list[focusIndex].scrollIntoView({ block: 'nearest' });
 }
 function controls() {
-  let g;
-  try {
-    g = Array.from(navigator.getGamepads()).find(Boolean);
-  } catch {}
-  g = g && standardPad(g);
+  const g = controllers.poll();
   gamepadActive = !!g;
   pad = {};
   if (g) {
-    let b = g.buttons.map((a) => a.value),
+    let b = g.buttons.map((a) => a.value ?? +a.pressed),
       hit = (i) => b[i] > 0.46 && !(previousButtons[i] > 0.46);
-    let x = g.axes[0] || 0;
+    const menuHit = (i) => hit(controllers.nintendo && i < 2 ? 1 - i : i);
+    const x = clamp(g.axes[0] || 0, -1, 1);
     pad = {
       turn: abs(x) < 0.125 ? 0 : (Math.sign(x) * (abs(x) - 0.125)) / 0.875,
       gas: b[7] || 0,
@@ -1043,7 +1064,7 @@ function controls() {
     };
     if (state === 'drive' && foot && hit(2)) press('Space');
     else if (state === 'drive' && foot && hit(10)) press('KeyG');
-    else if (ext.pad?.(g, hit)) {
+    else if (ext.pad?.(g, hit, menuHit)) {
     } else if (state === 'drive') {
       for (let [i, key] of [
         [15, 'KeyJ'],
@@ -1069,9 +1090,9 @@ function controls() {
       if (hit(12) || hit(13)) focusMenu(focusIndex + (hit(12) ? -1 : 1));
       let target = list[focusIndex],
         dir = hit(14) ? -1 : hit(15) ? 1 : 0;
-      if (hit(1) || (hit(9) && state === 'pause')) goBack();
+      if (menuHit(1) || (hit(9) && state === 'pause')) goBack();
       else if (hit(9) && state === 'home') action('drive');
-      else if (target && (hit(0) || dir)) {
+      else if (target && (menuHit(0) || dir)) {
         if (target.tagName === 'SELECT') {
           target.selectedIndex = (target.selectedIndex + (dir || 1) + target.length) % target.length;
           changeSetting(target);
@@ -1079,7 +1100,7 @@ function controls() {
           let colors = ['#1ce3fa', '#ff2767', '#c3ff34', '#fc8d29', '#8368ff', '#ffffff', '#000000'];
           target.value = colors[(colors.indexOf(target.value) + (dir || 1) + colors.length) % colors.length];
           changeSetting(target);
-        } else if (hit(0)) target.click();
+        } else if (menuHit(0)) target.click();
         else if (state === 'garage') changeCar(garageIndex + dir);
       }
     }
@@ -1113,7 +1134,9 @@ function showroomView() {
   car.visible = true;
   if ($('padNote'))
     $('padNote').textContent = gamepadActive
-      ? 'Controller ready　 /　 A to select'
+      ? controllers.nintendo
+        ? 'Nintendo　 /　 A select • B back'
+        : 'Controller ready　 /　 A to select'
       : 'Drag to orbit　 /　 Enter to drive';
 }
 function loop(t) {
@@ -1170,27 +1193,6 @@ place(home);
 refresh();
 requestAnimationFrame(loop);
 
-function standardPad(g) {
-  if (g.mapping === 'standard') return g;
-  const v = (i) => g.buttons[i]?.value || 0,
-    hat = g.axes[9],
-    on = (a, b) => ({ value: hat !== undefined && hat >= a && hat <= b ? 1 : 0 });
-  const buttons = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({ value: v(i) }));
-  buttons.push(
-    hat > 0.85 && hat <= 1.05 ? { value: 1 } : on(-1.05, -0.65),
-    on(-0.05, 0.35),
-    on(0.45, 0.95),
-    on(-0.6, -0.1),
-  );
-  return {
-    buttons,
-    axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5] ?? g.axes[3]],
-    vibrationActuator: g.vibrationActuator,
-  };
-}
-window.addEventListener('gamepadconnected', () =>
-  toast('Controller connected: ZR gas, ZL brake, B nitro, Y drift', 5),
-);
 // Mouse driving: hold left for nitro, right for handbrake, wheel changes camera.
 const stage = $('screen');
 stage.addEventListener('contextmenu', (e) => e.preventDefault());

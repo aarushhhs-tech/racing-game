@@ -53,7 +53,7 @@
   function vibrate(size = 0.28, duration = 90) {
     if (!gamepadActive || !profile.vibration) return;
     try {
-      let a = Array.from(navigator.getGamepads()).find(Boolean)?.vibrationActuator;
+      let a = controllers.active?.vibrationActuator;
       a?.playEffect('dual-rumble', {
         duration,
         weakMagnitude: clamp(size * 1.25, 0, 1),
@@ -604,7 +604,9 @@
     };
     showButtons(
       '<span class="chip">DRONE　/　WASD • Q/E HEIGHT • DRAG • SCROLL</span>' +
-        (!foot&&!race&&abs(player.v)<1 ? tool('hood','Engine')+tool('doors','Doors')+tool('boot','Trunk'):'')+
+        (!foot && !race && abs(player.v) < 1
+          ? tool('hood', 'Engine') + tool('doors', 'Doors') + tool('boot', 'Trunk')
+          : '') +
         tool('shot', 'Save PNG') +
         tool('skip', 'Exit'),
     );
@@ -657,21 +659,20 @@
   panel.onclick = (e) => {
     const k = e.target.dataset.film;
     if (k === 'skip') skip();
-    else if(mode!=='watch'&&state==='photo'&&['hood','doors','boot'].includes(k)){
-      const index=['doors','hood','boot'].indexOf(k);
+    else if (mode !== 'watch' && state === 'photo' && ['hood', 'doors', 'boot'].includes(k)) {
+      const index = ['doors', 'hood', 'boot'].indexOf(k);
       ext.inspect(index);
-      const angle=player.yaw+[1.16,PI-.46,.52][index];
-      const d=index===0?5.2:3.68;
-      const along=[0,1.28,-1.3][index];
-      view.x=player.x-sin(angle)*d;
-      view.z=player.z+cos(angle)*d;
-      view.y=player.y+(index===0?1.65:2.54);
-      const target={x:player.x+sin(player.yaw)*along,z:player.z-cos(player.yaw)*along};
-      view.yaw=angleTo(view,target);
-      view.pitch=atan2(player.y+.87-view.y,dist(target,view));
-      view.fov=index===0?47:39;
-    }
-    else if (k === 'rate') {
+      const angle = player.yaw + [1.16, PI - 0.46, 0.52][index];
+      const d = index === 0 ? 5.2 : 3.68;
+      const along = [0, 1.28, -1.3][index];
+      view.x = player.x - sin(angle) * d;
+      view.z = player.z + cos(angle) * d;
+      view.y = player.y + (index === 0 ? 1.65 : 2.54);
+      const target = { x: player.x + sin(player.yaw) * along, z: player.z - cos(player.yaw) * along };
+      view.yaw = angleTo(view, target);
+      view.pitch = atan2(player.y + 0.87 - view.y, dist(target, view));
+      view.fov = index === 0 ? 47 : 39;
+    } else if (k === 'rate') {
       rate = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : rate === 0.25 ? 2 : 1;
       e.target.textContent = rate + '×';
     } else if (k === 'in' || k === 'out') {
@@ -716,8 +717,8 @@
       });
     }
   };
-  ext.pad = (g, hit) => {
-    if (ext.overlay?.(g, hit)) return true;
+  ext.pad = (g, hit, menuHit = hit) => {
+    if (ext.overlay?.(g, menuHit)) return true;
     if (state === 'photo' && view) {
       const axis = (i) => (abs(g.axes[i] || 0) > 0.14 ? g.axes[i] : 0);
       view.pan = axis(2);
@@ -726,9 +727,9 @@
       view.side = axis(0);
     }
     if (state === 'show' || state === 'photo' || state === 'ride') {
-      if (hit(1) || hit(9)) skip();
+      if (menuHit(1) || hit(9)) skip();
       else if (hit(3)) cycleFilm();
-      else if (hit(0)) {
+      else if (menuHit(0)) {
         if (state === 'photo') capture = true;
         else skip();
       }
