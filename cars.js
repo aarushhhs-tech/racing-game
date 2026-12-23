@@ -471,7 +471,6 @@ function vehicle(c, detail = true) {
       false,
     );
     if (detail) {
-      lamp(obj, side * wide * 0.66, frontH, f - 0.08, 0x77ceff, 1.32, 0.51);
 
       if (id !== 9) box(obj, side * bw * 0.68, 0.204, r + 0.06, 0.23, 0.094, 0.124, metal);
       if (id !== 9) box(obj, side * bw * 0.68, 0.208, r + 0.126, 0.198, 0.07, 0.01, trim);
@@ -591,6 +590,7 @@ function vehicle(c, detail = true) {
         }
   }
   obj.userData = {
+    config:c,
     chassis,
     panels,
     dent: 0,
@@ -610,6 +610,7 @@ function vehicle(c, detail = true) {
 }
 function removeCar(car) {
   if (!car) return;
+  ext.recycleParts?.(car);
   car.removeFromParent();
   for (const [panel] of car.userData.panels) panel.dispose();
   car.userData.cracks?.geometry.dispose();
@@ -635,7 +636,7 @@ function pose(car, p, dt) {
     let kit = data.setup;
     data.chassis.rotation.x = p.load || 0;
     data.chassis.position.y =
-      -(kit.springs || 0) * 0.016 + sin(worldTime * 13) * min(0.012, abs(p.v || 0) * 0.00024);
+      (p.spring||0) -(kit.springs || 0) * 0.016 + sin(worldTime * 13) * min(0.012, abs(p.v || 0) * 0.00024);
     for (let wheel of data.wheels) {
       let front = wheel.position.z < 0,
         sgn = Math.sign(wheel.position.x);
@@ -644,9 +645,11 @@ function pose(car, p, dt) {
       wheel.rotation.z = ((kit.camber || 0) * sgn * PI) / 180;
       wheel.position.y = data.radius - wheel.position.x * (p.roll || 0);
       const spin = !front && (p.boost || abs(p.drift) > 0.13) ? 1.36 : 1;
+      if(p.burnout && (kit.drive===2||front===(kit.drive===3)))wheel.rotation.x-=dt*44;
       wheel.rotation.x -= ((p.v || 0) * spin * dt) / data.radius;
     }
   }
+  if(data.chassis)ext.motorParts?.(car,p,dt);
   data.tails.color.set(p.brake ? 0xff6677 : 0xe90631);
   for (let i = 0; i < data.breakables.length; i++)
     data.breakables[i].visible = (p.damage || 0) < (i < 2 ? 36 + i * 19 : 72);

@@ -126,6 +126,7 @@
     events[permanentCount] = custom;
     beginRace(custom);
   }
+  ext.specialRace = startEvent;
   function stage() {
     let idx = [0, 3, 7][cup],
       e = events[idx];
@@ -232,6 +233,7 @@
         hide: 60,
         delivery: 70,
         taxi: 75,
+        getaway: 105,
         tour: 225,
         kart: 59,
         speed: 25,
@@ -255,6 +257,10 @@
         point(0, 650),
       ];
       setTarget(job.stops[0], 'KART GATE');
+    }
+    if (id === 'getaway') {
+      job.stops = [siteBy('dealer'), siteBy('yard'), siteBy('hangar')];
+      setTarget(job.stops[0], 'PICKUP');
     }
     if (id === 'delivery' || id === 'tour' || id === 'taxi') {
       job.stops =
@@ -449,8 +455,19 @@
     }
     if (id === 'taxi' && player.damage > 26) return end(false, 'Passenger cancelled • Too much damage');
     if (id !== 'speed' && gap < (id === 'kart' ? 14 : 11) && (id === 'kart' || abs(player.v) < 3)) {
+      if (id === 'getaway') {
+        if (j.next === 0) addHeat(2);
+        if (j.next === 2 && police.heat) {
+          feed('Lose the pursuit before parking • ' + sec + 's');
+          return;
+        }
+      }
       if (++j.next >= j.stops.length)
-        return end(true, id === 'kart' ? 'Kart • ' + timer(t) : 'Job complete', id === 'tour' ? 10000 : 4800);
+        return end(
+          true,
+          id === 'kart' ? 'Kart • ' + timer(t) : 'Job complete',
+          id === 'getaway' ? 12800 : id === 'tour' ? 10000 : 4800,
+        );
       setTarget(j.stops[j.next], id === 'kart' ? 'KART GATE' : 'STOP HERE');
       tone(815, 0.18);
     }
@@ -488,6 +505,7 @@
     if (['KeyM', 'KeyT', 'Enter', 'KeyK', 'KeyF'].includes(code)) return true;
     return false;
   };
+  ext.escapeJob = () => job?.id === 'getaway';
   ext.activeJob = () => !!job;
   ext.cancelJob = clear;
   ext.perFrame = (dt) => {

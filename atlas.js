@@ -4,6 +4,7 @@
   const places = [
     ...sites,
     ...coreLandmarks,
+    ...ext.westPlaces,
     { ...mesaCircuit.points[0], name: 'Mesa Park GP', info: 'Raceway • Start and finish', c: '#ff956b' },
     { ...home, name: 'Home garage', info: 'Garage and starting point', c: '#bbff58' },
     { ...meetSpot, name: 'Underground meet', info: 'B1 ramp • Car meet', c: '#ff6bb0' },

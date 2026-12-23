@@ -354,7 +354,7 @@ function resetPolice() {
 }
 function addHeat(n) {
   if (ext.relaxed?.()) return;
-  if (race || ext.activeJob?.() || foot || explosion || police.alert > 0) return;
+  if (race || (ext.activeJob?.() && !ext.escapeJob?.()) || foot || explosion || police.alert > 0) return;
   police.alert = 3.5;
   police.heat = min(5, police.heat + n);
   police.escape = 0;
@@ -372,7 +372,7 @@ function addHeat(n) {
   toast('Pursuit • Heat ' + police.heat + '  /  Get 95 m clear', 2.6);
 }
 function pursuit(dt) {
-  if (race || ext.activeJob?.() || foot || explosion) return;
+  if (race || (ext.activeJob?.() && !ext.escapeJob?.()) || foot || explosion) return;
   const p = police,
     v = abs(player.v);
   p.alert = max(0, p.alert - dt);
@@ -439,6 +439,7 @@ function pursuit(dt) {
   } else if (p.busted >= 3) arrest();
 }
 function arrest() {
+  if (ext.escapeJob?.()) ext.cancelJob();
   let fine = min(profile.cash, 800 * police.heat);
   profile.cash -= fine;
   save();

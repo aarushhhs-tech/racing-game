@@ -130,8 +130,9 @@ function effects(dt) {
       for (let side of [-1, 1]) {
         let x = p.x - 1.68 * sin(p.yaw) + side * 0.81 * cos(p.yaw),
           z = p.z + 1.68 * cos(p.yaw) + side * 0.81 * sin(p.yaw);
-        if (abs(p.drift) > 0.14 && p.v > 7) skid(x, p.y + 0.035, z, p.yaw + p.drift, max(0.5, p.v * 0.04));
-        if (abs(p.drift) > 0.14 && p.v > 7)
+        if (p.burnout || (abs(p.drift) > 0.14 && p.v > 7))
+          skid(x, p.y + 0.035, z, p.yaw + p.drift, max(0.5, p.v * 0.04));
+        if (p.burnout || (abs(p.drift) > 0.14 && p.v > 7))
           puff(x, p.y + 0.35, z, 0xb1c7f5, 1.32, 0.97, 'smoke', side * 0.8, 1.2, 0);
         if (p.v > 22 && Math.random() < 0.36 + 0.16 * profile.weather)
           puff(x, p.y + 0.13, z, 0x89a2d2, 0.62, 0.42, 'smoke', 0, 0.57, 0);
@@ -274,7 +275,11 @@ function soundStep() {
           : 'sawtooth';
   if (engineTone.type !== timbre) engineTone.type = timbre;
   set(motorGain.gain, active && !foot ? (0.025 + player.rpm * 0.000003) * [1, 1.32, 0.6][pipe] : 0);
-  set(engineTone.frequency, 36 + (player.rpm * stats.cyl) / 240);
+  set(
+    engineTone.frequency,
+    ([44, 39, 29, 24, 50, 54, 64, 78][profile.garage[profile.car].e] + (player.rpm * stats.cyl) / 240) *
+      (1 + 0.0025 * sin(clock * 29)),
+  );
   set(
     windGain.gain,
     active ? 0.00053 * abs(player.v) + abs(player.drift) * 0.19 + [0, 0.014, 0.044, 0][profile.weather] : 0,

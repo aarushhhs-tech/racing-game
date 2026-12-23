@@ -135,12 +135,14 @@ function onLand(x, z) {
   });
 }
 function driveHeight(p, q) {
+  const deck=ext.deck?.(p);if(deck!=null)return deck;
   if (p.y < -6 && p.x >= 695 && abs(p.z) <= 40) return -9;
   if (q.edge <= 0.42 && (abs(q.y - p.y) < 2 || !q.y)) return q.y;
   if (p.x < -600) return ground(p.x, p.z);
   return 0;
 }
 function openGround(p, q) {
+  if(ext.westBlock?.(p))return false;
   if (q.edge <= 0.4 && abs(q.y - p.y) < 2) return true;
   if (p.y < -1) return p.x > 695 && p.x < 828 && abs(p.z) < 40;
   if (p.y > 1 && q.e.id === 4 && abs(p.y - q.y) < 2) return false;
@@ -954,6 +956,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
         x = f.x + cos(a) * d,
         z = f.z + sin(a) * d,
         h = 7 + rng() * 9;
+      if(x < -1710 && z>20 && z<380)continue;
       batch(x, h * 0.15, z, 0.8, h * 0.3, 0.8, 0x3a2a24);
       for (let k = 0; k < 3; k++) batch(x, h * (0.38 + k * 0.23), z, h * (0.48 - k * 0.13), h * 0.25, h * (0.48 - k * 0.13), [0x174f3e, 0x1f6b52, 0x2a8260][k], a);
     }
@@ -981,7 +984,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
   for (let i = 0; i < 700; i++) {
     let x = -1850 + rng() * 1220,
       z = -1000 + rng() * 1950;
-    if (surface({ x, z }).edge < 9 || inLake(x, z, 8)) continue;
+    if ((x< -1710&&z>20&&z<380)||surface({ x, z }).edge < 9 || inLake(x, z, 8)) continue;
     let h = 4 + rng() * 7,
       g = ground(x, z);
     batch(x, g + h * 0.2, z, 0.7, h * 0.4, 0.7, 0x3a2a24);
@@ -1027,11 +1030,11 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
     peak(x, z, h, h * (0.7 + rng() * 0.6), rock[floor(rng() * 4)]);
     for (let k = 0; k < 2; k++) peak(x + rng() * 160 - 80, z + rng() * 220 - 110, h * (0.4 + rng() * 0.35), h * 0.55, rock[floor(rng() * 4)]);
   };
-  for (let z = -1200; z <= 2400; z += 130 + rng() * 150) range(-2230 - rng() * 220, z);
+  for (let z = -1200; z <= 2400; z += 130 + rng() * 150) range((z>-500&&z<930?-2920:-2230) - rng() * 220, z);
   for (let x = -1900; x <= -900; x += 150 + rng() * 120) range(x, 1700 + rng() * 260);
   for (let z = -1050; z <= 1000; z += 60 + rng() * 90) {
     const h = 18 + rng() * 32;
-    peak(-1985 - rng() * 60, z, h, h * 2, hill[floor(rng() * 2)]);
+    peak((z>-90&&z<500?-2665:-1985) - rng() * 60, z, h, h * 2, hill[floor(rng() * 2)]);
   }
 }
 // Festival balloons drifting over the island.

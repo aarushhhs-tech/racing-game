@@ -113,6 +113,7 @@ const wet = new T.ShaderMaterial({
     reflection: { value: reflectRT.texture },
     mirrorVP: { value: new T.Matrix4() },
     time: { value: 0 },
+    headPower: { value: 1 },
     wetness: { value: 0.58 },
     useMirror: { value: 1 },
     fogColor: { value: scene.fog.color },
@@ -124,7 +125,7 @@ const wet = new T.ShaderMaterial({
   side: T.DoubleSide,
   vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
   fragmentShader: `
- varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float headPower;uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
  void main(){
  // Use the actual reflected view from the last refresh, even on skipped frames.
@@ -148,7 +149,7 @@ const wet = new T.ShaderMaterial({
  road*=1.-.24*joint;
  road+=vec3(.007,.009,.014)*(.6+.4*clouds);
  vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
- road+=vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
+ road+=headPower*vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
  road+=vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));
  gl_FragColor=vec4(mix(road,fogColor,1.-exp(-density*d*density*d)),1.);
  }`,
@@ -246,10 +247,10 @@ function render(viewCar, blur = 0) {
     q = profile.quality;
   let elevated = clamp(viewCar.position.y / 110, 0, 1);
   scene.fog.density = [0.0023, 0.0032, 0.0044, 0.009][w] * (1 - elevated * 0.66);
-  let cutoff = [218, 344, 495][q] + 1100 * elevated;
+  let cutoff = [246, 390, 565][q] + 1100 * elevated;
   for (let m of blocks) {
     let sphere = m.boundingSphere;
-    m.visible = cam.position.distanceTo(sphere.center) - sphere.radius < cutoff;
+    m.visible = cam.position.distanceTo(sphere.center) - sphere.radius < cutoff + (m.visible ? 35 : 0);
   }
   for (let o of ads3D) o.visible = cam.position.distanceToSquared(o.position) < [7400, 15900, 30300][q];
   scene.fog.color.set(w === 3 ? 0x5d617c : 0x262457);
@@ -257,12 +258,13 @@ function render(viewCar, blur = 0) {
   let sky = skyDome.material.uniforms,
     day = profile.sky === 3 ? 0.5 - 0.5 * cos(worldTime / 67) : profile.sky ? 1 : 0;
   sky.sun.value = day;
-  sky.morning.value = profile.sky === 2 ? 1 : 0;
+  sky.morning.value = profile.sky === 3 ? 0.5 + 0.5 * sin(worldTime / 67) : profile.sky === 2 ? 1 : 0;
   sky.seconds.value = worldTime;
-  scene.fog.color.lerp(tempColor.set(profile.sky === 2 ? 0x8eb4e7 : 0xd77065), day * 0.76);
+  scene.fog.color.lerp(tempColor.set(0xd77065).lerp(new T.Color(0x8eb4e7), sky.morning.value), day * 0.76);
   keyLight.intensity = 2.15 + day * 1.7;
   keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffb578), day);
   const u = wet.uniforms;
+  u.headPower.value = profile.lightsOff ? 0 : 1;
   u.wetness.value = [0.57, 0.72, 0.9, 0.61][w];
   u.time.value = worldTime;
   u.density.value = scene.fog.density;

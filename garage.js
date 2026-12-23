@@ -150,8 +150,9 @@
         'Power delivery',
         [
           [0, 'Balanced'],
-          [1, 'Rear bias'],
-          [2, 'All wheel'],
+          [1, 'Rear-wheel drive'],
+          [2, 'All-wheel drive'],
+          [3, 'Front-wheel drive'],
         ],
         0,
       ) +

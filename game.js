@@ -154,6 +154,11 @@ function place(p, yaw = p.yaw || 0) {
     z: p.z,
     y: p.y || 0,
     vy: 0,
+    spring: 0,
+    springV: 0,
+    burnout: false,
+    launch: 0,
+    surge: 0,
     yaw,
     v: 0,
     load: 0,
@@ -311,7 +316,7 @@ function beginRace(e) {
     shiftTime: 0,
     perfect: 0,
   };
-  let n = slide ? 0 : e.boss || drag ? 1 : 3;
+  let n = slide || e.solo ? 0 : e.boss || drag ? 1 : 3;
   let gap = e.d === 1 ? 2.5 : 3.45;
   let start = along(route, 0, n === 3 ? gap * 0.5 : n ? gap : 0);
   place(start);
@@ -320,7 +325,7 @@ function beginRace(e) {
   bonusTime = 0;
   particles.length = 0;
   for (let i = 0; i < n; i++) {
-    let style = { ...rivalStyles[i] };
+    let style = { ...rivalStyles[e.opponent ?? i] };
     if (e.boss) Object.assign(style, { name: e.boss, speed: 54, corner: 1.12, accel: 10, color: '#ff2478' });
     let lane = n === 1 ? -gap : [-1.5 * gap, -0.5 * gap, 1.5 * gap][i];
     let model = rivalPool[i];
@@ -453,6 +458,7 @@ function moveRival(r, dt) {
   r.v = clamp(speed, r.v - dt * 17, r.v + dt * r.accel);
   r.run += r.v * dt;
   r.done = r.run >= race.e.distance;
+  if (r.done) r.finish = race.t;
   let d = r.done ? path.length : r.run % path.length,
     lead = along(path, min(d + 10, path.length));
   let q = along(path, d, r.lane * clamp(1 - abs(delta(lead.yaw - along(path, d).yaw)) * 0.45, 0.28, 1));
@@ -510,6 +516,7 @@ function finishRace() {
               ? 'Slide through bends to reach the target'
               : 'Try a later braking point',
   };
+  ext.seriesResult?.(r, summary);
   if (!ext.done?.(r, summary)) openMenu('results');
 }
 function advanceRace(dt) {
@@ -593,6 +600,12 @@ function driveStep(dt, input) {
     gas = input.gas,
     brake = input.brake;
   chainStep(dt);
+  const mode = profile.garage[profile.car].tune?.drive || 0;
+  const staging = speed < 1.8 && gas > 0.5 && brake > 0.5;
+  p.burnout = !race && input.drift && gas > 0.55 && speed < 7 && !staging;
+  p.launch = staging ? min(1, (p.launch || 0) + dt * 1.5) : 0;
+  if (p.launch === 1) p.surge = 0.85;
+  else p.surge = max(0, (p.surge || 0) - dt);
   let drift = input.drift && v > 7,
     boost = input.boost && boostLeft > 0 && gas > 0.2 && v >= 0;
   // Assist only on sharp, marked bends. Boost, handbrake and manual braking override it.
@@ -624,6 +637,24 @@ function driveStep(dt, input) {
     if (race?.shiftTime > 0) power = 0;
     else power *= clamp((speed / cap) * 1.4 + 0.25, 0.45, 1);
   }
+  if (mode === 3) power *= v < 18 ? 0.92 : 1;
+  if (!staging && p.surge > 0 && gas > 0.5) power *= 1 + p.surge * 0.46;
+  if (staging || p.burnout) {
+    p.v = 0;
+    p.rpm = stats.redline * (p.burnout ? 0.87 : 0.49 + 0.19 * p.launch);
+    if (p.burnout && abs(turn) > 0.22) {
+      const angle = turn * dt * (mode === 3 ? 1.35 : 2.2),
+        radius = mode === 3 ? -1 : 1;
+      const x = p.x + radius * (sin(p.yaw + angle) - sin(p.yaw)),
+        z = p.z + radius * (cos(p.yaw) - cos(p.yaw + angle));
+      if (!obstruction(x, z, p.y, 1.4)) {
+        p.x = x;
+        p.z = z;
+        p.yaw = delta(p.yaw + angle);
+      }
+    }
+    return;
+  }
   v +=
     (gas * (v < 0 ? 22 : power) - brake * (v > 0 ? stats.braking * feel.brake : 7) + (boost ? 14 : 0)) * dt;
   if (gearbox && v > cap + (p.gear === 6 ? 15 : 0)) v = max(cap + (p.gear === 6 ? 15 : 0), v - dt * 26);
@@ -642,16 +673,18 @@ function driveStep(dt, input) {
     dt,
   );
   let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip * feel.grip;
+  const transfer = clamp(-(p.load || 0) * 2, -0.075, 0.1);
+  if (!race || mode) steerRate *= 1 + transfer - (mode === 3 ? 0.15 * gas * min(speed / 22, 1) : 0);
   if (gearbox && !manual) steerRate *= 0.4;
   let steering = p.steer * clamp(v / 6, -1, 1);
   const yawRate = steering * (drift ? max(1.72, steerRate * 1.37) : steerRate);
   p.yaw = delta(p.yaw + yawRate * dt);
   p.drift = approach(
     p.drift,
-    (drift ? 0.57 : !flowing ? 0.048 : mix(0.04, 0.062, clamp(speed / 42, 0, 1))) *
+    (drift ? [0.57, 0.71, 0.43, 0.32][mode] : !flowing ? 0.048 : mix(0.04, 0.062, clamp(speed / 42, 0, 1))) *
       p.steer *
       (profile.weather === 2 ? 1.13 : 1),
-    drift ? 4.4 : 6.5,
+    p.steer * p.drift < 0 ? 8.4 : drift ? 4.4 : 6.5,
     dt,
   );
   p.roll = approach(p.roll, p.steer * min(0.06, speed * 0.002), 6, dt);
@@ -712,7 +745,13 @@ function driveStep(dt, input) {
       break;
     }
   }
-  if (q.edge > 0.4 && p.x < -600 && !(p.z > 1230 && p.x < -1010)) {
+  // A short impulse on each curb crossing drives a damped suspension.
+  const curb = abs(q.edge) < 0.48 && q.e.id < 3;
+  if (curb && !p.curb) p.springV = min(1.6, abs(p.v) * 0.075);
+  p.curb = curb;
+  p.springV = ((p.springV || 0) - (p.spring || 0) * 145 * dt) * Math.exp(-9 * dt);
+  p.spring = clamp((p.spring || 0) + p.springV * dt, -0.065, 0.1);
+  if (ext.deck?.(p) == null && q.edge > 0.4 && p.x < -600 && !(p.z > 1230 && p.x < -1010)) {
     p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
     // Dirt mounds every so often launch the car.
     const bump = Math.hypot((((p.x % 140) + 140) % 140) - 70, (((p.z % 140) + 140) % 140) - 70) < 7;
@@ -828,5 +867,5 @@ function updateView(dt) {
   headlight.position.copy(car.position);
   headlight.position.y += 0.79;
   headlight.target.position.set(p.x + 12 * sin(p.yaw), p.y + 0.1, p.z - 12 * cos(p.yaw));
-  headlight.visible = !foot && profile.quality > 0;
+  headlight.visible = !profile.lightsOff && !foot && profile.quality > 0;
 }
