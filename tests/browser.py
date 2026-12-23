@@ -82,7 +82,11 @@ def exercise(page):
     """)
     draw()
     verify("window.after=profile.cash;press('Enter');return state==='results'&&ext.replayReady()")
-    verify("action('replay');press('KeyC');press('Escape');return profile.cash===after&&state==='results'")
+    verify("""action('replay');press('KeyC');
+      const click=k=>document.querySelector('[data-film='+k+']').click();
+      click('cut');click('rate');click('preview');ext.tick(.1);
+      if(!document.querySelector('[data-film=cut]').textContent.includes('1'))return false;
+      click('reset');press('Escape');return profile.cash===after&&state==='results'""")
     verify("action('continue');press('KeyV');press('Escape');return state==='drive'")
     print("Race, payouts, ghost, replay and camera passed")
 

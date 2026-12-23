@@ -220,7 +220,17 @@
   };
   ext.replayReady = () => run.length > 2;
   ext.replay = () => playback('watch');
+  let cutIn = 0,
+    cutOut = 0,
+    rate = 1,
+    sequence = [],
+    editing = false;
   function playback(kind) {
+    cutIn = 0;
+    cutOut = run.at(-1)[0];
+    rate = 1;
+    sequence = [];
+    editing = false;
     mode = kind;
     at = 0;
     angle = 0;
@@ -236,7 +246,7 @@
     if (kind === 'finish') {
       strap(
         race.e.name + ' &nbsp; / &nbsp; ' + timer(race.t),
-        summary.title,
+        race.close ? 'PHOTO FINISH' : summary.title,
         summary.win ? 'FINISH &nbsp; • &nbsp; PORT LUMA' : 'FINISH',
       );
       showButtons(tool('skip', 'Skip  ↵'));
@@ -263,6 +273,12 @@
           '">' +
           tool('hold', 'Pause') +
           tool('angle', 'Camera · C') +
+          tool('rate', '1×') +
+          tool('in', 'Set in') +
+          tool('out', 'Set out') +
+          tool('cut', 'Add cut') +
+          tool('preview', 'Loop edit') +
+          tool('reset', 'Reset') +
           tool('skip', 'Done'),
       );
       $('seek').oninput = (e) => {
@@ -272,7 +288,13 @@
     }
   }
   function cycleFilm() {
-    if (mode === 'watch') angle = (angle + 1) % 3;
+    if (mode === 'watch') {
+      editing = false;
+      angle = (angle + 1) % 4;
+      panel.querySelector('[data-film=preview]').textContent = 'Loop edit';
+      panel.querySelector('[data-film=angle]').textContent =
+        ['Chase', 'Nose', 'Aerial', 'Side'][angle] + ' · C';
+    }
   }
   function skip() {
     if (state === 'show') {
@@ -314,7 +336,11 @@
   }
   function filmTick(dt) {
     if (!mode) return;
-    if (!hold) at += dt;
+    if (!hold) at += dt * rate;
+    if (mode === 'watch' && editing) {
+      if (at >= cutOut || at < cutIn) at = cutIn;
+      angle = sequence.filter((c) => c.at <= at).at(-1)?.angle ?? 0;
+    }
     let t = at,
       end = run.at(-1)[0];
     if (mode === 'finish') {
@@ -339,16 +365,19 @@
       }
       if ($('seek')) $('seek').value = at;
     }
+    if (mode === 'finish' && race.close) t = max(0, end - 0.72 + min(at, 2.9) * 0.25);
     let actors = sample(t, run);
     [player, ...rivals].forEach((p, i) => Object.assign(p, actors[i]));
     pose(car, player, hold ? 0 : dt * (mode === 'finish' ? 0.45 : 1));
     if (mode === 'finish') {
-      if (at < 1.32) look(player, 1.02 + at * 0.57, 5.5 + at * 0.62, 1.1 + at * 0.67, 50);
+      if (race.close) look(player, PI / 2, 13, 2.75, 39, 1.1);
+      else if (at < 1.32) look(player, 1.02 + at * 0.57, 5.5 + at * 0.62, 1.1 + at * 0.67, 50);
       else
         look(player, -2.42 + 0.52 * ramp((at - 1.32) / 1.92), 7.8 - 2 * ramp((at - 1.32) / 1.92), 1.35, 46);
     } else if (angle === 0) look(player, -0.43 * sin(at * 0.87), 8.6, 3.15, 59, 1);
     else if (angle === 1) look(player, 2.32 + 0.54 * sin(at * 0.73), 6.8, 1.08, 49);
-    else look(player, 0, 4, 18, 54, 0);
+    else if (angle === 2) look(player, 0, 4, 18, 54, 0);
+    else look(player, PI / 2, 8.5, 1.2, 46, 0.86);
   }
   function cameraGrid(r, input) {
     let t = r.t;
@@ -627,7 +656,31 @@
   panel.onclick = (e) => {
     const k = e.target.dataset.film;
     if (k === 'skip') skip();
-    else if (k === 'angle') cycleFilm();
+    else if (k === 'rate') {
+      rate = rate === 1 ? 0.5 : rate === 0.5 ? 0.25 : rate === 0.25 ? 2 : 1;
+      e.target.textContent = rate + '×';
+    } else if (k === 'in' || k === 'out') {
+      if (k === 'in' && at < cutOut - 0.1) cutIn = at;
+      else if (k === 'out' && at > cutIn + 0.1) cutOut = at;
+      else return toast('Keep at least 0.1 seconds between markers');
+      e.target.textContent = k + ' ' + timer(at);
+    } else if (k === 'cut') {
+      editing = false;
+      sequence = sequence.filter((c) => abs(c.at - at) > 0.04);
+      sequence.push({ at, angle });
+      sequence.sort((a, b) => a.at - b.at);
+      e.target.textContent = 'Cuts · ' + sequence.length;
+    } else if (k === 'preview') {
+      editing = !editing;
+      at = cutIn;
+      hold = 0;
+      panel.querySelector('[data-film=hold]').textContent = 'Pause';
+      e.target.textContent = editing ? 'End loop' : 'Loop edit';
+    } else if (k === 'reset') {
+      const original = still;
+      playback('watch');
+      still = original;
+    } else if (k === 'angle') cycleFilm();
     else if (k === 'hold') {
       hold = !hold;
       if (at >= run.at(-1)[0]) at = 0;
