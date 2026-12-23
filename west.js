@@ -193,3 +193,83 @@
   paveNew();
   flushWorld();
 })();
+
+// Reuse the indoor activities with a separate entrance in the west district.
+(() => {
+  const doors = [
+    ['ramen', 'Kite Diner', -2182, 171, 1],
+    ['arcade', 'North Mall • Arcade', -2245, 171, 1],
+    ['dealer', 'Orbit Auto', -2182, 252, -1],
+  ].map(([id, name, x, z, s]) => ({ ...siteBy(id), name, x, z, s }));
+  const nearby = ext.near;
+  ext.near = (p) => {
+    const site = doors.find((o) => dist(p, o) < 16);
+    return site ? { name: site.name, type: 'venue', site } : nearby(p);
+  };
+  const walkers = ext.walkers;
+  ext.walkers = (view, draw) => {
+    walkers(view, draw);
+    for (const door of doors)
+      if (dist(view, door) < 90)
+        for (let j = 0; j < 6; j++) {
+          const tick = (worldTime + j * 4) % 24,
+            phase = tick < 12 ? tick : 24 - tick;
+          if (phase > 9) continue;
+          const x = door.x + Math.sign((j % 2) - 0.5) * max(0, 6 - phase) * 2.9;
+          const z = door.z + door.s * min(6, 9 - phase) * 1.54;
+          const yaw =
+            (phase < 6 ? ((j % 2 ? -1 : 1) * PI) / 2 : door.s === 1 ? 0 : PI) + (tick > 12 ? PI : 0);
+          draw(
+            { phase: j + 0.2, coat: neon[j % neon.length] },
+            x,
+            z,
+            0,
+            yaw,
+            'walk',
+            hypot(x - view.x, z - view.z),
+          );
+        }
+  };
+  const rescue = vehicle({ ...profile.garage[1], shape: 'suv', color: '#f2f4ff' }, false);
+  const lights = [-1, 1].map((s) => {
+    box(rescue, s * 0.97, 0.76, 0, 0.03, 0.18, 2.45, 0xff3544, false);
+    box(rescue, s * 0.97, 1, 0.32, 0.03, 0.66, 0.18, 0xff3544, false);
+    return box(rescue, s * 0.33, 1.91, 0, 0.6, 0.2, 0.32, s === 1 ? 0xff2152 : 0x359cff, false);
+  });
+  rescue.visible = false;
+  let dispatch = null;
+  const impactBefore = ext.impact;
+  ext.impact = (speed) => {
+    impactBefore(speed);
+    if (race || dispatch || speed < 17 || abs(player.y) > 1) return;
+    const road = surface(player);
+    if (road.edge > 24) return;
+    // Follow connected road nodes to the projected crash location.
+    const start = dist(player, home) > 130 ? home : siteBy('shop');
+    const trail = routeTo(start, road);
+    if (trail.length < 2) return;
+    const path = pathLen(trail);
+    if (path.length < 35) return;
+    dispatch = { path, d: max(0, path.length - 114), wait: 0 };
+  };
+  const prev = ext.works;
+  ext.works = () => {
+    prev();
+    if (!dispatch) return;
+    const a = dispatch,
+      dt = clamp(worldTime - (a.last ?? worldTime), 0, 0.1);
+    a.last = worldTime;
+    a.d = min(a.path.length - 8, a.d + dt * 19);
+    if (a.d >= a.path.length - 8) a.wait += dt;
+    const p = along(a.path, a.d, 2.8);
+    if (a.wait > 11 || dist(p, player) > 285 || race) {
+      dispatch = null;
+      rescue.visible = false;
+      return;
+    }
+    rescue.visible = true;
+    lights[0].visible = sin(clock * 13) > 0;
+    lights[1].visible = !lights[0].visible;
+    pose(rescue, p, dt);
+  };
+})();
