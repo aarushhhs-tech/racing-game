@@ -2,7 +2,26 @@
 
 [Play in your browser](https://aarushhhs-tech.github.io/racing-game/) · [Open the previous Midnight edition](https://aarushhhs-tech.github.io/racing-game/classic.html)
 
-Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **Race map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. This is a single-player game against AI rivals.
+Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **Race map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
+
+## Pick a session
+
+Press **T** or select **City guide** from the main menu. Select **5, 15 or 30 min** and **Surprise me** for an activity suggestion. The duration is a guide. You can leave an activity whenever you want.
+
+- **Tonight** has street challenges, paid jobs, badges, an activity log and a separate sandbox. Try tag, demolition derby, hide and seek, highway survival, a kart trial, a runway speed trap or the three-round Underground Cup. Drive a cab, deliver dinner or complete a five-stop courier route. Press X to end a challenge.
+- **Places** gives directions and instant travel to 15 destinations. Look for the club, cinema, arcade, ramen counter and casino. Buy a home to set a new starting location. Explore the South Coast boardwalk and airport, or take the ramp east of Halo Express to the B1 car meet.
+- **Games** has quick rounds of basketball, darts, fishing, bowling, pool, gym training, blackjack and five-card draw. Lucky Gate also offers slots, roulette and simulated race betting. All bets use fictional game cash. Closing an unfinished card hand requires confirming a forfeit.
+- **Workshop** includes engine and suspension tuning, a route builder, a salvage auction, build contracts, local car meets and pink-slip races. Confirming a stake puts the selected spare car at risk if you finish behind the rival. Your starter, current car and custom slot are protected.
+- **Friends** supports private sessions and time codes. A friend can use the code from your best Prism Grand Prix time to challenge it at any time. No account is required.
+- **Sandbox** temporarily unlocks the roster and maxes out upgrades. Return through Tonight or reload to restore your saved career.
+
+For music, press **P**, paste a Spotify track, playlist or album link, then start the embedded player. Use Hide to keep the player loaded. Playback depends on Spotify, your browser and account. The game can run without this optional service.
+
+## Private sessions
+
+Both players should open **T → Friends** on the same version. One chooses **Host** and shares the invitation privately. The other pastes it, chooses **Join** and sends the reply code back. The host pastes that reply and chooses **Connect**. Keep the Friends panel open on both devices until the session starts.
+
+Cruise with a purple non-contact car and map marker or challenge a friend to two laps of Prism Grand Prix. Each device simulates its own traffic, AI and timer. Race results compare elapsed times. The direct WebRTC connection uses Cloudflare STUN for discovery and may expose your IP address to your peer. Only pair with someone you trust. There’s no public lobby, relay server or shared account. If live connections are blocked, use **Race a time** instead.
 
 ## Street career
 
@@ -22,9 +41,13 @@ A new driver starts with $3,500, a Kairo S1 and a custom build. All five distric
 - On the expressway, weave through civilian traffic. Drafting, near misses and drifting refill nitro.
 - Speeding and crashes in free roam attract patrols. Stay more than 95 meters ahead for five seconds to get away and earn cash. Get boxed in at low speed for three seconds and you pay a fine.
 
+Press J when a rival invites you to a pop-up race. Finish a career event for the daily cash bonus. Six gold diamonds scattered around the city unlock the Sora X. Check **Tonight → Driver profile** for badges and recent payouts.
+
 ## Build your car
 
 The garage has 15 fictional models and a custom slot with eight body styles. Change the engine, paint, wheels, spoiler and underglow under **Customize**. Select black underglow to switch it off. **Upgrade** opens Kai Works, also accessible in the city. Each car has three levels of engine, turbo, tires, nitro, brakes and armor. At zero health your car explodes and you get a free tow and repair. Wrecking ends a race.
+
+Open **T → Workshop → Engine lab** to adjust bore, stroke, compression, exhaust, gear lengths, final drive, ride height and camber. Add a wrap, wide arches and a license plate. Power, weight and dyno curves are simplified gameplay estimates. Test your setup at Aero Strip or try the $5,000 junkyard challenge.
 
 Your browser saves progress on this site. On first launch, Afterglow copies Midnight cash, owned slots, parts and the selected build's engine and paint where available. Each old win is worth 100 REP. The new roster uses original cars in the matching slots. The two editions keep separate saves after import. Clearing site data removes local progress.
 
@@ -40,6 +63,13 @@ Your browser saves progress on this site. On first launch, Afterglow copies Midn
 | Camera | C | Y |
 | Interact at a marker | Enter | B |
 | Race map | M | D-pad up |
+| City guide | T | View / Select |
+| Accept a rival invitation | J | D-pad right |
+| Skip a race intro or finish | Enter | B |
+| Drone camera | V | Click right stick |
+| Save a photo | Space | A |
+| Radio | P | City guide |
+| Leave a street challenge | X | Pause menu |
 | Route to Kai Works | K | Pause menu |
 | Exit stopped car or get back in | F | D-pad down |
 | Reset car or return on foot | R | D-pad left |
@@ -47,10 +77,12 @@ Your browser saves progress on this site. On first launch, Afterglow copies Midn
 | Pause | Esc | Menu |
 | Navigate menus | Tab, Enter and Esc | D-pad, A and B |
 
-Press a button after connecting a controller to activate it in the browser. Race resets cost two seconds. Settings include three graphics levels, sound, corner assist and four weather presets. Try Low on integrated graphics. High refreshes the wet-road reflection every frame.
+Select **Watch replay** on the results screen, then use C to cycle cameras, Space to pause and the timeline to jump to a moment. Your last replay stays available until you leave the results. A saved personal best can appear as a cyan ghost on future runs. In photo mode, use WASD to move, Q and E to change altitude, drag to look around, scroll to zoom and press Space to save a PNG.
+
+Press a button after connecting a controller to activate it in the browser. Race resets cost two seconds. Settings include three graphics levels, sound, corner assist and four weather presets. Adjust the sky, traffic, ghost, cinematics and vibration to taste. Some extras, including aiming pool shots and entering codes, use a pointer or keyboard. Try Low on integrated graphics. High refreshes the wet-road reflection every frame.
 
 ## Run locally
 
 Open index.html in a WebGL-capable browser or serve the folder with `python -m http.server 8000` and open [localhost](http://localhost:8000/). No build step or external asset downloads are required. Three.js is included under the [MIT license](THREE-LICENSE.txt). The car geometry, city, textures, post-processing and sounds are generated in code.
 
-Run `node tests/smoke.cjs` from the project root for a headless simulation of all 13 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. Rendering and gamepad hardware require separate browser checks.
+Run `node tests/smoke.cjs` from the project root for a headless simulation of all 13 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. For browser tests, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then run `python tests/browser.py`. Set the CHROMIUM environment variable to use a locally installed browser instead. This creates an isolated browser context and tests WebGL rendering, menus, mini-games, career isolation, a drag race, replay, challenges, time codes and all venue entrances. Physical controllers, live network pairing and Spotify playback require separate checks.

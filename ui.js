@@ -43,7 +43,9 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <span class="cyan hideSmall"> /  MIDNIGHT</span></span></div><div class="wallet cluster"><span class=cyan>' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <span class="cyan hideSmall"> /  ' +
+    (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
+    '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
     ' REP</span><span class=lime>' +
     money(profile.cash) +
@@ -86,6 +88,7 @@ function homeScreen() {
     '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>AFTERGLOW</div><div class=nav>' +
     primary('drive', 'Enter city') +
     btn('map', 'Race map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
+    btn('night', 'City guide <span class="numbers cyan">T  /  EXPLORE</span>') +
     btn('garage', 'Garage <span class="numbers cyan">' + profile.owned.length + ' CARS</span>') +
     '</div></section>' +
     caption(profile.car) +
@@ -301,8 +304,16 @@ function preferences() {
       selectOptions(weatherNames, profile.weather) +
       '</select></label>' +
       btn('audio', 'Sound　' + (profile.sound ? 'On' : 'Off'), 'full') +
+      btn('cinema', 'Cinematics & camera motion　' + (profile.cinema ? 'On' : 'Off'), 'full') +
+      btn('haptics', 'Vibration　' + (profile.vibration ? 'On' : 'Off'), 'full') +
+      btn('ghost', 'Personal best ghost　' + (profile.ghost ? 'On' : 'Off'), 'full') +
+      '<label class=row>Sky<select id=sky>' +
+      selectOptions(['Midnight', 'Sunset', 'Daybreak', 'Time cycle'], profile.sky) +
+      '</select></label><label class=row>Traffic<select id=traffic>' +
+      selectOptions(['Light', 'Regular', 'Busy', 'Empty'], profile.traffic) +
+      '</select></label>' +
       btn('assist', 'Corner braking assist　' + (profile.assist === false ? 'Off' : 'On'), 'full') +
-      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets. Menu pauses.</p><small>' +
+      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>T opens the city guide. Use J to accept a street invite. V opens photo mode. P toggles radio. F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets and right takes a rival invite. View opens the city guide. Click the right stick for the drone. Menu pauses.</p><small>' +
       (storageOK ? 'Progress saved in this browser' : 'Local storage unavailable • session only') +
       '</small>',
   );
@@ -311,11 +322,15 @@ function pauseScreen() {
   let body =
     '<div class=nav>' +
     primary('resume', 'Resume') +
-    (race
-      ? btn('restart', 'Restart event') + btn('abandon', 'Abandon event')
-      : police.heat
-        ? btn('surrender', 'Surrender • ' + money(min(police.heat * 800, profile.cash)))
-        : btn('map', 'Race map') + btn('shoproute', 'GPS • Kai Works') + btn('home', 'Return to garage')) +
+    btn('photo', 'Photo mode') +
+    (!race && !police.heat && !explosion && !ext.activeJob?.() ? btn('night', 'City guide') : '') +
+    (ext.activeJob?.()
+      ? btn('quitJob', 'End challenge')
+      : race
+        ? (race.e.custom ? '' : btn('restart', 'Restart event')) + btn('abandon', 'Abandon event')
+        : police.heat
+          ? btn('surrender', 'Surrender • ' + money(min(police.heat * 800, profile.cash)))
+          : btn('map', 'Race map') + btn('shoproute', 'GPS • Kai Works') + btn('home', 'Return to garage')) +
     btn('settings', 'Settings & controls') +
     '</div>';
   return shell('Paused', body, 'Esc');
@@ -334,8 +349,10 @@ function resultScreen() {
       ' REP</strong></div><p>' +
       summary.note +
       '</p><div class=nav>' +
+      (summary.next ? primary('n-nextStage', 'Next round') : '') +
       primary('continue', 'Free roam') +
-      btn('restart', 'Race again') +
+      (ext.replayReady?.() ? btn('replay', 'Watch replay  ↗') : '') +
+      (race?.e.custom ? '' : btn('restart', 'Race again')) +
       btn('home', 'Garage') +
       '</div>',
     'Close',
@@ -346,6 +363,7 @@ function refresh(keep = false) {
   if (!keep) focusIndex = -1;
   menu.className = state;
   menu.innerHTML = {
+    night: ext.menu,
     home: homeScreen,
     garage: () => garageScreen(),
     tune: () => garageScreen(true),
@@ -363,6 +381,7 @@ function refresh(keep = false) {
   if (keep && focusIndex >= 0) focusMenu(focusIndex);
 }
 function openMenu(next) {
+  ext.screen?.(next);
   if (next === 'settings' || next === 'map')
     menuFrom = state === 'pause' ? 'pause' : state === 'home' ? 'home' : 'drive';
   if (next === 'parts') {
@@ -376,6 +395,7 @@ function openMenu(next) {
   keys = {};
   state = next;
   refresh();
+  ext.opened?.(next);
   soundStep();
 }
 function menuOff() {
@@ -408,6 +428,7 @@ function resume() {
   audioOn();
 }
 function goBack() {
+  if (ext.back?.()) return;
   switch (state) {
     case 'drive':
       openMenu('pause');
@@ -438,11 +459,13 @@ function goBack() {
 function changeCar(i) {
   garageIndex = (i + roster.length) % roster.length;
   setVehicle(garageIndex);
+  ext.reveal?.(false);
   refresh(true);
 }
 function action(what) {
   audioOn();
   tone(690, 0.067);
+  if (ext.action?.(what)) return;
   if (what.startsWith('event')) {
     selected = +what.slice(5);
     refresh(true);
@@ -488,7 +511,7 @@ function action(what) {
       profile.owned.push(i);
       save();
       refresh();
-      toast('Added to your garage');
+      ext.reveal?.(true);
       break;
     }
     case 'use':
@@ -531,6 +554,25 @@ function action(what) {
       resume();
       arrest();
       break;
+    case 'cinema':
+    case 'haptics':
+    case 'ghost': {
+      let pref = what === 'haptics' ? 'vibration' : what;
+      profile[pref] = !profile[pref];
+      save();
+      refresh(true);
+      break;
+    }
+    case 'quitJob':
+      ext.cancelJob();
+      resume();
+      break;
+    case 'photo':
+      ext.photo();
+      break;
+    case 'replay':
+      ext.replay();
+      break;
     case 'assist':
       profile.assist = profile.assist === false;
       save();
@@ -570,7 +612,8 @@ function changeSetting(t) {
     changeCar(+t.value);
     return;
   }
-  if (t.id === 'quality' || t.id === 'weather') {
+  if (ext.setting?.(t)) return;
+  if (['quality', 'weather', 'sky', 'traffic'].includes(t.id)) {
     profile[t.id] = +t.value;
     save();
     resize();
@@ -622,9 +665,9 @@ function drawMap(small) {
   }
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 1260, (h - 54) / 1980);
-  let cx = small ? p.x : 0,
-    cz = small ? p.z : -350;
+  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 1550, (h - 54) / 2290);
+  let cx = small ? p.x : 94,
+    cz = small ? p.z : -174;
   const xy = (a) => [w * 0.5 + (a.x - cx) * scale, h * 0.5 + (a.z - cz) * scale];
   if (small) {
     ctx.fillStyle = '#080e20eb';
@@ -686,6 +729,7 @@ function drawMap(small) {
       }
     }
   if (!small) dot(events[selected].start, 8, '#e5ff3b');
+  if (!race && ext.map) ext.map(dot, ctx, xy, small);
   dot(home, small ? 4 : 5, 'white');
   dot(workshop, 4, '#71ff76');
   for (let c of cops) dot(c, 4, clock % 1 > 0.5 ? '#ff4b69' : '#687eff');
@@ -718,8 +762,11 @@ function hudUpdate() {
     e = race?.e,
     hit = currentHint(),
     u = gamepadActive;
-  let card = '<small class=cyan>' + cityNames[avenue(p.x, p.z)] + '</small>';
-  hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion);
+  let card =
+    '<small class=cyan>' +
+    (p.y < -6 ? 'B1 • Car meet' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
+    '</small>';
+  hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion || ext.activeJob?.());
   if (race) {
     card +=
       '<b>' +
@@ -742,6 +789,8 @@ function hudUpdate() {
       ' REP　/　' +
       (foot ? 'ON FOOT' : 100 - round(player.damage) + '% HP') +
       '</small>';
+  if (race?.targetTime)
+    card += '<small class=lime>TARGET ' + timer(race.targetTime) + ' • ' + timer(race.t) + '</small>';
   write('topLeft', card);
   let policeText = 'HEAT ' + ('◆'.repeat(police.heat) + '◇'.repeat(5 - police.heat));
   if (police.heat)
@@ -790,9 +839,18 @@ function hudUpdate() {
   else if (hit)
     cue = '<button data-code=Enter>' + (u ? 'B' : 'Enter') + '  /  ' + escapeHTML(hit.name) + '</button>';
   else if (foot) cue = 'F • Return to car';
-  write('cue', cue);
+  write('cue', ext.activeJob?.() ? '' : cue);
   write('count', race && race.t < 0.85 ? (race.t < 0 ? String(Math.ceil(-race.t)) : 'GO!') : '');
-  write('bonus', bonusTime > 0 ? bonusText : player.boost ? 'NITRO' : '');
+  write(
+    'bonus',
+    bonusTime > 0
+      ? bonusText
+      : chain.points >= 50
+        ? 'Style ' + round(chain.points) + '  ×' + chainMult()
+        : player.boost
+          ? 'NITRO'
+          : '',
+  );
   write('speed', String(round(abs(p.v) * 2.237)).padStart(3, '0'));
   write('gear', foot ? '—' : p.v < -0.1 ? 'R' : 'G' + player.gear);
   write('revs', round(player.rpm) + ' RPM');
@@ -801,6 +859,7 @@ function hudUpdate() {
   if (frameNum % 3 === 0) drawMap(true);
 }
 function press(code) {
+  if (ext.key?.(code)) return;
   if (code === 'Escape') {
     goBack();
     return;
@@ -831,7 +890,7 @@ window.addEventListener('keydown', (e) => {
   if (
     e.code !== 'Escape' &&
     state !== 'drive' &&
-    ['SELECT', 'INPUT', 'BUTTON', 'A'].includes(e.target.tagName)
+    ['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON', 'A'].includes(e.target.tagName)
   )
     return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'].includes(e.code))
@@ -888,8 +947,12 @@ function controls() {
       drift: b[2] > 0.5,
       boost: b[0] > 0.5,
     };
-    if (state === 'drive') {
+    if (ext.pad?.(g, hit)) {
+    } else if (state === 'drive') {
       for (let [i, key] of [
+        [15, 'KeyJ'],
+        [8, 'KeyT'],
+        [11, 'KeyV'],
         [9, 'Escape'],
         [1, 'Enter'],
         [4, 'KeyQ'],
@@ -973,17 +1036,32 @@ function loop(t) {
       pose(car, player, dt);
       updateView(dt);
       hudUpdate();
+      ext.motion?.(dt, input);
     }
   } else if (isShowroom()) {
     worldTime += dt;
     showroomView();
+    ext.showroom?.(dt);
   }
-  if (state === 'drive' || isShowroom() || initial) {
+  ext.tick?.(dt);
+  if (
+    state === 'drive' ||
+    isShowroom() ||
+    initial ||
+    state === 'show' ||
+    state === 'photo' ||
+    state === 'ride'
+  ) {
     cam.lookAt(lookPoint);
     animateCity(dt);
+    ext.city?.(dt);
     effects(dt);
-    render(car, state === 'drive' ? (player.boost ? 0.89 : clamp((player.v - 43) / 138, 0, 0.35)) : 0);
+    render(
+      car,
+      state === 'drive' && profile.cinema ? (player.boost ? 0.89 : clamp((player.v - 43) / 138, 0, 0.35)) : 0,
+    );
   }
+  ext.after?.();
   soundStep();
   if (initial) {
     $('loading').hidden = true;

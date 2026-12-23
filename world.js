@@ -238,12 +238,42 @@ function building(x, z, w, l, h, id) {
   batch(x, 5.59, z, w + 0.5, 0.19, l + 0.5, accent);
   batch(x, h + 1, z, w + 0.2, 0.19, l + 0.2, accent);
   batch(x, h + 2.1, z, w * 0.49, 2, l * 0.42, 0x161938);
+  detailBuilding(x, z, w, l, h, warm, accent);
   for (let s of [-1, 1]) {
     batch(x + s * w * 0.495, h * 0.45 + 5, z + s * l * 0.5, 0.28, h * 0.9, 0.29, accent);
     for (let j = -2; j <= 2; j++) {
       batch(x + w * j * 0.18, 2.39, z + s * (l / 2 + 0.26), w * 0.16, 3.95, 0.08, warm ? 0xb46038 : 0x19315e);
       batch(x + s * (w / 2 + 0.26), 2.39, z + l * j * 0.18, 0.08, 3.95, l * 0.16, warm ? 0xa04a31 : 0x2b2a61);
     }
+  }
+}
+// Extra depth: ledges, set-back crowns, blade signs, rooftop beacons and light spilling onto the pavement.
+function detailBuilding(x, z, w, l, h, warm, accent) {
+  const v = abs(round(x * 7 + z * 13));
+  for (let y = 11; y < h - 2; y += 7 + (v % 3)) batch(x, y, z, w + 0.35, 0.22, l + 0.35, 0x20243f);
+  if (h > 24) {
+    const top = h * (0.16 + (v % 4) * 0.04);
+    batch(x, h + 1 + top / 2, z, w * 0.66, top, l * 0.66, 0xffffff, 0, warm ? warmFacades : coldFacades);
+    batch(x, h + 1 + top, z, w * 0.68, 0.25, l * 0.68, accent);
+    batch(x, h + top + 4, z, 0.16, 6, 0.16, 0x59618a);
+    batch(x, h + top + 7, z, 0.45, 0.45, 0.45, 0xff2448);
+  }
+  // Lit shopfronts with awnings along the pavement.
+  for (let s of [-1, 1])
+    for (let j = -2; j <= 2; j++) {
+      const n = abs(v + j * 3 + s),
+        glow = [0xa87c4a, 0x3f8d9e, 0x98496f, 0x222c56][n % 4],
+        awning = neon[n % neon.length];
+      batch(x + s * (w / 2 + 0.32), 1.9, z + l * j * 0.18, 0.06, 2.3, l * 0.12, glow);
+      batch(x + s * (w / 2 + 0.6), 3.35, z + l * j * 0.18, 0.7, 0.18, l * 0.15, awning);
+      batch(x + w * j * 0.18, 1.9, z + s * (l / 2 + 0.32), w * 0.12, 2.3, 0.06, glow);
+      batch(x + w * j * 0.18, 3.35, z + s * (l / 2 + 0.6), w * 0.15, 0.18, 0.7, awning);
+    }
+  for (let s of [-1, 1]) {
+    const tone = neon[(v + s + 5) % neon.length];
+    batch(x + s * (w / 2 + 0.55), 9 + (v % 5), z - s * l * 0.28, 0.9, 5, 0.22, tone);
+    batch(x + s * (w / 2 + 1.1), 0.24, z, 1.9, 0.03, l * 0.8, warm ? 0x6a3428 : 0x233066);
+    batch(x, 0.24, z + s * (l / 2 + 1.1), w * 0.8, 0.03, 1.9, warm ? 0x6a3428 : 0x233066);
   }
 }
 function cornerArt(x, z, side, id) {
@@ -595,7 +625,12 @@ function prepareCity() {
   // Keep the terrain below the driving surface and out of the mirror camera.
   const ground = mesh(scene, planeGeo, material(0x101328, false), 0, -1.96, -300);
   ground.rotation.x = -PI / 2;
-  ground.scale.set(3700, 3800, 1);
+  ground.position.x = -623.5;
+  ground.scale.set(2453, 3800, 1);
+  const east = mesh(scene, planeGeo, ground.material, 1226.5, -11, -300);
+  east.rotation.x = -PI / 2;
+  east.scale.set(1247, 3800, 1);
+  east.layers.set(1);
   ground.layers.set(1);
   for (let list of roadGroups.values()) {
     let xyz = [];
@@ -614,7 +649,7 @@ function prepareCity() {
   for (let i = 0; i < 95; i++) {
     let x = rand() * 1450 - 725,
       z = rand() * 1180 - 590;
-    if (max(abs(x), abs(z)) < 626) continue;
+    if (max(abs(x), abs(z)) < 626 || (x > 584 && abs(z) < 73)) continue;
     let h = 20 + rand() * 160;
     batch(x, h * 0.5, z, 22 + rand() * 30, h, 35, 0x767a95, 0, coldFacades);
     batch(x, h, z, 19, 0.7, 35, pick(neon));

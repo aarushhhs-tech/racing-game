@@ -8,6 +8,27 @@ const mistMat = new T.MeshBasicMaterial({
 });
 const mist = new T.InstancedMesh(planeGeo, mistMat, 220);
 const fxMatrix = new T.Matrix4();
+const skids = new T.InstancedMesh(
+  planeGeo,
+  new T.MeshBasicMaterial({ color: 0x020208, transparent: true, opacity: 0.55, depthWrite: false }),
+  600,
+);
+skids.count = 0;
+skids.frustumCulled = false;
+skids.layers.set(1);
+scene.add(skids);
+let skidNext = 0;
+function skid(x, y, z, yaw, length) {
+  dummy.position.set(x, y, z);
+  dummy.rotation.set(-PI / 2, -yaw, 0, 'YXZ');
+  dummy.scale.set(0.27, length, 1);
+  dummy.updateMatrix();
+  skids.setMatrixAt(skidNext, dummy.matrix);
+  dummy.rotation.order = 'XYZ';
+  skidNext = (skidNext + 1) % 600;
+  skids.count = max(skids.count, skidNext || 600);
+  skids.instanceMatrix.needsUpdate = true;
+}
 for (let m of [fxCubes, mist]) {
   scene.add(m);
   m.layers.set(1);
@@ -43,6 +64,7 @@ function rupture(a, fire = false) {
 function impact(speed, other, wall = false) {
   if (hitWait > 0 || explosion || speed < 4) return;
   let harm = min(70, max(1, (speed - 3) * (wall ? 0.77 : 1.21) * stats.armor));
+  ext.impact?.(speed);
   shake = min(0.75, speed * 0.016);
   hitWait = 0.61;
   player.damage = min(100, player.damage + harm);
@@ -79,6 +101,7 @@ const rainSeeds = Array.from({ length: 2700 }, () => [rand() * 50, rand() * 20, 
 function renderWeather() {
   let amount = profile.weather === 2 ? 2600 : profile.weather === 1 ? 670 : 0;
   if (abs(cam.position.x + 560) < 15 && abs(cam.position.z) > 52 && abs(cam.position.z) < 367) amount = 0;
+  if (cam.position.y < 0 && cam.position.x > 672) amount = 0;
   rain.visible = !!amount;
   if (!amount) return;
   if (!profile.quality) amount *= 0.5;
@@ -106,13 +129,18 @@ function effects(dt) {
       for (let side of [-1, 1]) {
         let x = p.x - 1.68 * sin(p.yaw) + side * 0.81 * cos(p.yaw),
           z = p.z + 1.68 * cos(p.yaw) + side * 0.81 * sin(p.yaw);
+        if (abs(p.drift) > 0.14 && p.v > 7) skid(x, p.y + 0.035, z, p.yaw + p.drift, max(0.5, p.v * 0.04));
         if (abs(p.drift) > 0.14 && p.v > 7)
           puff(x, p.y + 0.35, z, 0xb1c7f5, 1.32, 0.97, 'smoke', side * 0.8, 1.2, 0);
         if (p.v > 22 && Math.random() < 0.36 + 0.16 * profile.weather)
           puff(x, p.y + 0.13, z, 0x89a2d2, 0.62, 0.42, 'smoke', 0, 0.57, 0);
         if (p.v > 30)
           puff(x, p.y + 0.52, z, p.boost ? 0x49eaff : 0xe81744, 0.18, p.boost ? 0.24 : 0.12, 'trail');
-        if (p.boost) puff(x, p.y + 0.19, z, 0x497cff, 0.64, 0.165, 'flame');
+        if (p.boost) {
+          puff(x, p.y + 0.19, z, 0x497cff, 0.82, 0.19, 'flame');
+          puff(x, p.y + 0.19, z, 0xe8fbff, 0.36, 0.1, 'flame');
+          if (Math.random() < 0.3) puff(x, p.y + 0.2, z, 0xffa53d, 0.07, 0.35, 'spark', side * 2, 2, 0);
+        }
       }
       if (p.damage > 53 || explosion)
         puff(p.x, p.y + 1.1, p.z, explosion ? 0x242434 : 0x9497af, 1.64, 1.52, 'smoke', 0.48, 2.4, 0);
@@ -228,12 +256,23 @@ function tone(hz, duration) {
 }
 function soundStep() {
   if (!audioCtx) return;
+  ext.sound?.();
   let active = profile.sound && state === 'drive' && !explosion,
     t = audioCtx.currentTime;
   function set(p, a) {
     p.setTargetAtTime(a, t, 0.055);
   }
-  set(motorGain.gain, active && !foot ? 0.025 + player.rpm * 0.000003 : 0);
+  const pipe = profile.garage[profile.car].tune?.exhaust || 0;
+  const timbre =
+    stats.cyl === 1
+      ? 'sine'
+      : pipe === 2
+        ? 'triangle'
+        : stats.cyl === 8 && pipe === 1
+          ? 'square'
+          : 'sawtooth';
+  if (engineTone.type !== timbre) engineTone.type = timbre;
+  set(motorGain.gain, active && !foot ? (0.025 + player.rpm * 0.000003) * [1, 1.32, 0.6][pipe] : 0);
   set(engineTone.frequency, 36 + (player.rpm * stats.cyl) / 240);
   set(
     windGain.gain,
@@ -261,7 +300,15 @@ function simulate(dt, input) {
     let old = race.t;
     race.t += dt;
     if (old < 0 && Math.ceil(old) !== Math.ceil(race.t)) tone(race.t >= 0 ? 960 : 520, 0.32);
-    if (race.t < 0) return;
+    if (race.t < 0) {
+      player.rpm = approach(
+        player.rpm,
+        1100 + input.gas * (0.61 + 0.09 * sin(clock * 24)) * stats.redline,
+        12,
+        dt,
+      );
+      return;
+    }
   }
   if (foot) walkStep(dt, input);
   else driveStep(dt, input);
@@ -273,8 +320,12 @@ function simulate(dt, input) {
       vehicleContact(r, dt);
       if (explosion) return;
     }
+    ext.record?.(dt);
     advanceRace(dt);
-  } else pursuit(dt);
+  } else {
+    pursuit(dt);
+    ext.free?.(dt);
+  }
   navWait -= dt;
   if (gps && navWait <= 0) {
     navPath = routeTo(driverPos(), gps);

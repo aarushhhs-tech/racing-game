@@ -87,16 +87,20 @@ const skyDome = mesh(
   new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { haze: { value: 0 } },
+    uniforms: { haze: { value: 0 }, sun: { value: 0 }, morning: { value: 0 }, seconds: { value: 0 } },
     vertexShader:
       'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 dir; uniform float haze;void main(){
+    fragmentShader: `varying vec3 dir; uniform float haze,sun,morning,seconds;void main(){
  vec3 d=normalize(dir);float h=smoothstep(-.08,.53,d.y);
  vec3 col=mix(vec3(.085,.039,.235),vec3(.0008,.002,.023),h);
  float m=distance(d,normalize(vec3(-.08,.255,-1.)));
  col+=vec3(.12,.46,1.)*(1.-smoothstep(.054,.056,m))+vec3(.03,.12,.5)*exp(-m*10.);
  vec2 grid=floor(d.xy*400.);float st=fract(sin(dot(grid,vec2(53.1,87.3)))*3542.);
  col+=vec3(.5,.68,.97)*step(.998,st)*h;
+ vec3 dawn=mix(mix(vec3(1.,.23,.092),vec3(.96,.61,.48),morning),vec3(.045,.12,.42),h);
+ float clouds=sin(d.x*16.+d.z*8.+seconds*.042+sin(d.y*65.))+sin(d.z*21.-d.y*29.+seconds*.02);
+ col=mix(col,dawn,sun)+vec3(.034,.025,.064)*smoothstep(.6,2.,clouds)*(1.-h);
+ col+=sun*vec3(1.,.6,.1)*(1.-smoothstep(.053,.057,distance(d,normalize(vec3(.23,.17,-1.)))));
  gl_FragColor=vec4(mix(col,vec3(.14,.15,.24),haze),1.);}`,
   }),
 );
@@ -158,21 +162,45 @@ const finishPass = new T.ShaderMaterial({
     px: { value: new T.Vector2() },
     strength: { value: 1 },
     velocity: { value: 0 },
+    time: { value: 0 },
+    drops: { value: 0 },
+    flash: { value: 0 },
   },
   vertexShader: vertex,
-  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow; uniform vec2 px; uniform float strength,velocity;
+  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow; uniform vec2 px; uniform float strength,velocity,time,drops,flash;
+ float rnd(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
  void main(){vec2 off=tex-.5;float edge=length(off);
- vec3 c=texture2D(source,tex).rgb;
- if(velocity>.005){for(int i=1;i<6;i++)c+=texture2D(source,tex-off*edge*velocity*float(i)*.027).rgb;c/=6.;}
+ vec2 uv=tex;
+ // raindrops sliding down the lens
+ vec2 g=tex*vec2(16.,9.);g.y+=time*.12*(.5+rnd(vec2(floor(g.x),3.)));
+ vec2 id=floor(g),f=fract(g)-.5;
+ float drop=drops*step(.86,rnd(id))*(1.-smoothstep(.08,.22,length(f*vec2(1.,.75))));
+ uv-=f*drop*.045;
+ vec3 c=texture2D(source,uv).rgb;
+ if(velocity>.005){for(int i=1;i<6;i++)c+=texture2D(source,uv-off*edge*velocity*float(i)*.027).rgb;c/=6.;}
  vec3 b=texture2D(glow,tex).rgb*.1;
  for(int j=0;j<12;j++){float a=float(j)*2.4;vec2 e=vec2(cos(a),sin(a))*px;
  b+=texture2D(glow,tex+e*(1.+float(j)*.44)).rgb*.076;}
  c+=strength*b*.71;
+ // colour fringing and speed streaks at the edges
+ float rush=clamp(velocity,0.,1.)*smoothstep(.2,.65,edge);
+ c.r=mix(c.r,texture2D(source,uv+off*.018).r,rush);
+ c.b=mix(c.b,texture2D(source,uv-off*.018).b,rush);
+ float ray=rnd(vec2(floor(atan(off.y,off.x)*55.),floor(time*18.)));
+ c+=vec3(.12,.3,.55)*step(.93,ray)*rush*smoothstep(.35,.7,edge)*.6;
+ // cool shadows, warm highlights
+ float lum=dot(c,vec3(.3,.59,.11));
+ c*=mix(vec3(.92,1.,1.14),vec3(1.09,1.,.94),smoothstep(.02,.4,lum));
+ c+=vec3(.05,.07,.13)*flash+drop*vec3(.025,.035,.06);
  c*=1.06-smoothstep(.26,.75,edge)*.4;
  gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(.475)),1.);}`,
 });
 const quad = mesh(postScene, planeGeo, finishPass);
 quad.frustumCulled = false;
+const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+let nextBolt = 8,
+  thunderAt = 0,
+  boltAt = -9;
 let W,
   H,
   frameNum = 0;
@@ -209,6 +237,14 @@ function render(viewCar, blur = 0) {
   for (let o of ads3D) o.visible = cam.position.distanceToSquared(o.position) < [7400, 15900, 30300][q];
   scene.fog.color.set(w === 3 ? 0x5d617c : 0x262457);
   skyDome.material.uniforms.haze.value = [0, 0.08, 0.3, 0.73][w];
+  let sky = skyDome.material.uniforms,
+    day = profile.sky === 3 ? 0.5 - 0.5 * cos(worldTime / 67) : profile.sky ? 1 : 0;
+  sky.sun.value = day;
+  sky.morning.value = profile.sky === 2 ? 1 : 0;
+  sky.seconds.value = worldTime;
+  scene.fog.color.lerp(tempColor.set(profile.sky === 2 ? 0x8eb4e7 : 0xd77065), day * 0.76);
+  keyLight.intensity = 2.15 + day * 1.7;
+  keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffb578), day);
   const u = wet.uniforms;
   u.wetness.value = [0.57, 0.72, 0.9, 0.61][w];
   u.time.value = worldTime;
@@ -222,8 +258,9 @@ function render(viewCar, blur = 0) {
   if (mirrored && frameNum % [4, 2, 1][q] === 0) {
     mirrorCam.copy(cam);
     mirrorCam.layers.set(0);
-    mirrorCam.position.y *= -1;
-    mirrorCam.lookAt(lookPoint.x, -lookPoint.y, lookPoint.z);
+    const roadY = min(0, viewCar.position.y);
+    mirrorCam.position.y = roadY * 2 - cam.position.y;
+    mirrorCam.lookAt(lookPoint.x, roadY * 2 - lookPoint.y, lookPoint.z);
     renderer.setRenderTarget(reflectRT);
     renderer.render(scene, mirrorCam);
   }
@@ -233,7 +270,22 @@ function render(viewCar, blur = 0) {
   renderer.setRenderTarget(bloomRT);
   renderer.render(postScene, ortho);
   quad.material = finishPass;
-  finishPass.uniforms.velocity.value = blur;
+  const f = finishPass.uniforms;
+  f.velocity.value = blur;
+  f.time.value = worldTime;
+  f.drops.value = q && rain.visible ? (w === 2 ? 1 : 0.45) : 0;
+  // lightning in heavy rain, with thunder a moment later
+  if (w === 2 && worldTime > nextBolt) {
+    nextBolt = worldTime + 9 + Math.random() * 16;
+    boltAt = worldTime;
+    thunderAt = worldTime + 0.6 + Math.random();
+  }
+  if (thunderAt && worldTime > thunderAt) {
+    noise(1.8, 0.16);
+    thunderAt = 0;
+  }
+  const since = worldTime - boltAt;
+  f.flash.value = w === 2 && !calm && since >= 0 && since < 1.6 ? Math.exp(-since * 5) : 0;
   finishPass.uniforms.strength.value = q === 0 ? 0.55 : 1;
   renderer.setRenderTarget(null);
   renderer.render(postScene, ortho);

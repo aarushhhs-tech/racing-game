@@ -143,6 +143,7 @@ function place(p, yaw = p.yaw || 0) {
     y: p.y || 0,
     yaw,
     v: 0,
+    load: 0,
     drift: 0,
     steer: 0,
     roll: 0,
@@ -167,6 +168,7 @@ function aimAt(target) {
   navPath = [];
 }
 function clearRace() {
+  ext.clear?.();
   for (let r of rivalPool) scene.remove(r);
   rivals.length = 0;
   race = null;
@@ -178,17 +180,23 @@ function enterCity(reset = true) {
     resetPolice();
     setVehicle(profile.car);
     player.damage = 0;
-    place(home);
-    aimAt(events[selected].start);
+    place(ext.homePosition?.() || home);
+    aimAt((events[selected] || events[0]).start);
   }
   state = 'drive';
   keys = {};
   menuOff();
   audioOn();
-  if (reset) toast('Port Luma  /  Drive forward to race • M for map', 4);
+  if (reset) {
+    if (!ext.homePosition?.()) ext.depart?.();
+    toast('M  Race map    /    T  City guide    /    V  Photo', 3);
+  }
 }
 function currentHint() {
   let p = driverPos();
+  if (ext.meetNear?.(p)) return { name: 'B1 • Car meet', type: 'meet' };
+  const venue = ext.near?.(p);
+  if (venue) return venue;
   if (dist(p, workshop) < 17) return { type: 'shop', name: 'Kai Works • Parts' };
   if (dist(p, home) < 13) return { type: 'garage', name: 'Home garage' };
   let e = events.find((e) => dist(p, e.start) < 17);
@@ -201,6 +209,8 @@ function interact() {
     return;
   }
   let area = currentHint();
+  if (area?.type === 'meet') return ext.meetNow();
+  if (area?.type === 'venue') return ext.visit(area.site);
   if (foot && dist(player, foot) > 17) {
     toast('Bring your car closer first');
     return;
@@ -235,6 +245,7 @@ function exitCar() {
     z: player.z + 1.75 * sin(player.yaw),
     yaw: player.yaw,
     v: 0,
+    load: 0,
     y: player.y,
   };
   if (surface(foot).edge > 0) {
@@ -245,7 +256,8 @@ function exitCar() {
   toast('On foot  /  F to enter • Shift to sprint');
 }
 function beginRace(e) {
-  let reason = lockReason(e);
+  if (!e) return;
+  let reason = ext.sandbox || e.custom ? '' : lockReason(e);
   if (reason) return toast(reason);
   if (police.heat) return toast('Escape pursuit first');
   clearRace();
@@ -304,6 +316,7 @@ function beginRace(e) {
       lane,
       run: 0,
       v: 0,
+      load: 0,
       done: false,
       damage: 0,
       delay: i * 0.17 + 0.19,
@@ -321,6 +334,7 @@ function beginRace(e) {
   menuOff();
   audioOn();
   updateGate();
+  ext.start?.(race);
 }
 // Read the bend beyond the gate, including the seam between laps.
 function approachingTurn() {
@@ -352,6 +366,14 @@ function updateGate() {
   raceGate.position.set(q.x, q.y, q.z);
   raceGate.rotation.y = -q.yaw;
   raceGate.visible = true;
+  const finish = race.lap === race.e.laps && race.cp === race.checkpoints.length - 1;
+  gateTitle.material = painted(
+    finish ? 'FINISH' : 'CHECKPOINT',
+    512,
+    112,
+    '#101829',
+    finish ? '#fff383' : '#bcff43',
+  );
 }
 function resetPosition() {
   if (explosion) return;
@@ -430,9 +452,9 @@ function finishRace() {
     rep = round(e.rep * factor);
   let old = profile.results[e.id],
     achieved = drift ? floor(r.score) : r.t,
-    record = !old || (drift ? achieved > old : achieved < old);
-  if (record) profile.results[e.id] = achieved;
-  if (win && !profile.won.includes(e.id)) profile.won.push(e.id);
+    record = !e.custom && (!old || (drift ? achieved > old : achieved < old));
+  if (record && !e.custom) profile.results[e.id] = achieved;
+  if (win && !e.custom && !profile.won.includes(e.id)) profile.won.push(e.id);
   let unlocked = cityNames.filter(
     (_, i) => profile.rep < thresholds[i] && profile.rep + rep >= thresholds[i],
   );
@@ -440,6 +462,9 @@ function finishRace() {
   profile.rep += rep;
   save();
   summary = {
+    win,
+    record,
+    unlocked,
     name: e.name,
     title: win ? (e.boss ? 'Boss defeated' : 'Victory') : drift ? 'Finish' : 'Place ' + r.place,
     detail:
@@ -449,17 +474,21 @@ function finishRace() {
       (record ? ' • Personal best' : ''),
     cash,
     rep,
-    note: unlocked.length
-      ? 'Unlocked ' + unlocked.join(' & ')
-      : win && e.boss
-        ? 'Crown earned • ' + cityNames[e.d]
-        : win
-          ? 'District boss available'
-          : drift
-            ? 'Slide through bends to reach the target'
-            : 'Try a later braking point',
+    note: e.custom
+      ? win
+        ? 'Street challenge cleared'
+        : 'Challenge finished'
+      : unlocked.length
+        ? 'Unlocked ' + unlocked.join(' & ')
+        : win && e.boss
+          ? 'Crown earned • ' + cityNames[e.d]
+          : win
+            ? 'District boss available'
+            : drift
+              ? 'Slide through bends to reach the target'
+              : 'Try a later braking point',
   };
-  openMenu('results');
+  if (!ext.done?.(r, summary)) openMenu('results');
 }
 function advanceRace(dt) {
   const r = race,
@@ -474,6 +503,11 @@ function advanceRace(dt) {
   r.progress = (r.lap - 1) * path.length + clamp(d - away, last, d);
   r.place = 1 + rivals.filter((a) => a.run > r.progress + 0.15).length;
   if (away > (e.d === 1 ? 9 : 13)) return;
+  if (r.cp === r.checkpoints.length - 1 && r.lap === e.laps) {
+    const toLine = (q.x - player.x) * sin(q.yaw) - (q.z - player.z) * cos(q.yaw);
+    if (toLine > 2.4 && away > 3) return;
+  }
+  ext.gate?.(r);
   if (r.cp === r.checkpoints.length - 1) {
     r.bestLap = min(r.bestLap, r.lapTime);
     if (r.lap === e.laps) {
@@ -488,7 +522,35 @@ function advanceRace(dt) {
   } else r.cp++;
   updateGate();
 }
+// Style chain: drifts, near misses and clean shifts build points. Damage drops the chain.
+const chain = { points: 0, idle: 0, damage: 0 };
+const chainMult = () => min(5, 1 + floor(chain.points / 500));
+function chainAdd(n) {
+  chain.points += n;
+  chain.idle = 0;
+}
+function chainStep(dt) {
+  const p = player;
+  if (p.damage !== chain.damage) {
+    if (p.damage > chain.damage && chain.points >= 100) awardFX('Chain lost');
+    chain.points = 0;
+    chain.damage = p.damage;
+  }
+  if (abs(p.drift) > 0.14 && p.v > 7) chainAdd(dt * p.v * 5);
+  if (!chain.points || (chain.idle += dt) < 2.5) return;
+  const cash = round(chain.points * chainMult() * 0.15);
+  if (cash >= 20) {
+    profile.cash += cash;
+    profile.rep += floor(cash / 100);
+    save();
+    awardFX('Chain banked  +' + money(cash));
+  }
+  chain.points = 0;
+}
 function awardFX(t) {
+  if (t.startsWith('Near miss')) chainAdd(250);
+  if (t === 'Perfect shift') chainAdd(150);
+  if (t === 'Drafting') chainAdd(60);
   bonusText = t;
   bonusTime = 1.04;
 }
@@ -500,11 +562,13 @@ const forwardRatios = [0.24, 0.405, 0.58, 0.74, 0.895, 1.05];
 function driveStep(dt, input) {
   let p = player,
     v = p.v,
+    vPrev = v,
     speed = abs(v),
     gearbox = race?.e.type === 'Drag';
   let turn = input.turn,
     gas = input.gas,
     brake = input.brake;
+  chainStep(dt);
   let drift = input.drift && v > 7,
     boost = input.boost && boostLeft > 0 && gas > 0.2 && v >= 0;
   // Assist only on sharp, marked bends. Boost, handbrake and manual braking override it.
@@ -517,11 +581,18 @@ function driveStep(dt, input) {
   p.boost = !!boost;
   p.brake = !!(brake || drift);
   if (boost) boostLeft = max(0, boostLeft - dt);
-  if (!gearbox) p.gear = clamp(forwardRatios.findIndex((r) => speed < stats.maxV * r * 0.94) + 1 || 6, 1, 6);
-  let cap = stats.maxV * forwardRatios[p.gear - 1];
+  const ratios = profile.garage[profile.car].tune?.gears;
+  if (!gearbox)
+    p.gear = clamp(
+      forwardRatios.findIndex((r, i) => speed < stats.maxV * r * (ratios?.[i] || 1) * 0.94) + 1 || 6,
+      1,
+      6,
+    );
+  let cap = stats.maxV * forwardRatios[p.gear - 1] * (ratios?.[p.gear - 1] || 1);
   p.rpm = stats.redline * clamp(speed / cap + (speed < 3 ? 0.13 + gas * 0.11 : 0), 0.14, 1);
   if (race) race.shiftTime = max(0, race.shiftTime - dt);
   let power = stats.accel * (1 - p.damage * 0.0028) * (1 - Math.pow(speed / stats.maxV, 2.2));
+  power /= Math.sqrt(ratios?.[p.gear - 1] || 1);
   if (gearbox) {
     if (race.shiftTime > 0) power = 0;
     else power *= clamp((speed / cap) * 1.4 + 0.25, 0.45, 1);
@@ -531,6 +602,7 @@ function driveStep(dt, input) {
   let drag = 0.65 + (gas < 0.01 ? 1.55 : 0) + (drift ? 6.3 : 0) + abs(p.steer) * speed * 0.082;
   v = Math.sign(v) * max(0, abs(v) - drag * dt);
   p.v = clamp(v, -13, stats.maxV + 16);
+  p.load = approach(p.load || 0, clamp((p.v - vPrev) / dt, -27, 27) * 0.002, 8, dt);
   p.steer = approach(p.steer, turn, drift ? 6 : 10, dt);
   let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip;
   if (gearbox) steerRate *= 0.4;
@@ -576,7 +648,7 @@ function driveStep(dt, input) {
 }
 function walkStep(dt, input) {
   foot.yaw += input.turn * dt * 2.75;
-  foot.v = (input.gas - input.brake) * (input.boost ? 8 : 4.6);
+  foot.v = (input.gas - input.brake) * (input.boost ? 8 + min(4, profile.night.xp * 0.1) : 4.6);
   let next = { x: foot.x + sin(foot.yaw) * foot.v * dt, z: foot.z - cos(foot.yaw) * foot.v * dt };
   let q = surface(next);
   if (q.edge < 1.27 && dist(player, next) > 1.06) Object.assign(foot, next, { y: q.y });
@@ -598,7 +670,7 @@ function updateView(dt) {
   // Pull the camera in around corners instead of passing through a facade.
   while (back > 2.5 && surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3)
     back -= 0.6;
-  let jiggle = (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
+  let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
   cam.position.set(
     p.x - sin(yaw) * back + jiggle,
     p.y + height - back * (p.pitch || 0) + jiggle * 0.52,

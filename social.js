@@ -1,0 +1,317 @@
+'use strict';
+// Each person has a local coordinate frame. Arms and legs are chains of joint-to-joint segments.
+(() => {
+  const geo = new T.CylinderGeometry(0.46, 0.5, 1, 7);
+  const body = new T.InstancedMesh(geo, lit, 3900);
+  scene.add(body);
+  body.frustumCulled = false;
+  body.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const up = new V(0, 1, 0),
+    dir = new V(),
+    origin = new V(),
+    m = new T.Matrix4(),
+    base = new T.Matrix4(),
+    spin = new T.Quaternion();
+  const hair = [0x221922, 0x57352e, 0xca9362, 0x1e1c31, 0xb22f58];
+  const skin = [0xb5734a, 0xe6ad80, 0x854e38, 0xffc7a7, 0xa86d52];
+  for (let a of citizens) {
+    if (a.fan) {
+      a.x += sin(a.phase * 4) * 0.68;
+      a.z += cos(a.phase * 3) * 0.71;
+      a.role = a.phase < 1.4 ? 'phone' : a.phase < 2.2 ? 'chat' : 'fan';
+    }
+  }
+  function draw(a, x, z, bob, yaw, role, d) {
+    if (body.count > 3870 || d < 1.1) return;
+    let k = floor(a.phase * 147),
+      scl = 0.88 + (k % 17) * 0.014,
+      t = worldTime * (0.93 + (k % 7) * 0.024) + a.phase * 9;
+    if (!a.down && role === 'fan' && d < 23 && abs(player.v) < 2) role = 'phone';
+    let walk = role === 'walk' || role === 'flee',
+      sit = role === 'sit' || role === 'eat',
+      dance = role === 'dance' || role === 'fan',
+      lean = (walk ? 0.06 : 0) + (role === 'flee' ? 0.24 : 0);
+    let beat = sin(t * (role === 'dance' ? 7.45 : 5.1)),
+      step = sin(t * (role === 'flee' ? 12 : 7));
+    let hips =
+      (sit ? 0.57 : 0.89) + (dance ? 0.07 * (beat + 1) : walk ? 0.045 * abs(step) : 0.016 * sin(t * 2));
+    const skinTone = skin[k % 5],
+      top = a.coat,
+      jeans = k % 3 === 0 ? 0x3e4c6a : 0x161829,
+      near = d < 43;
+    let tx = x,
+      tz = z,
+      ty = a.base || 0,
+      down = 0;
+    if (a.down) {
+      let age = worldTime - a.down.at,
+        air = min(0.8, age);
+      tx += a.down.vx * air * 0.27;
+      tz += a.down.vz * air * 0.27;
+      ty = 5 * air * (0.8 - air) + 0.17;
+      down = (PI / 2) * min(1, age / 0.38, (4.5 - age) / 0.68);
+      yaw = atan2(a.down.vx, -a.down.vz);
+    }
+    dummy.rotation.set(-down, -yaw, 0, 'YXZ');
+    dummy.position.set(tx, ty, tz);
+    dummy.scale.setScalar(scl);
+    dummy.updateMatrix();
+    base.copy(dummy.matrix);
+    function piece(x, y, z, X, Y, Z, w, c, depth = w) {
+      let i = body.count++;
+      dir.set(X - x, Y - y, Z - z);
+      let len = dir.length();
+      spin.setFromUnitVectors(up, dir.normalize());
+      m.compose(
+        origin.set((x + X) / 2, (y + Y) / 2, (z + Z) / 2),
+        spin,
+        dummy.scale.set(w, len, depth),
+      ).premultiply(base);
+      body.setMatrixAt(i, m);
+      body.setColorAt(i, tempColor.set(c));
+    }
+    let sway = dance ? 0.092 * sin(t * 3) : 0;
+    piece(0, hips - 0.05, 0, sway, hips + 0.55, -lean, k % 5 === 1 ? 0.51 : 0.444, top, 0.31);
+    piece(sway, hips + 0.55, -lean, sway, hips + 0.858, -lean - 0.035, 0.264, skinTone, 0.253);
+    piece(sway, hips + 0.76, -lean - 0.024, sway, hips + 0.92, -lean - 0.025, 0.283, hair[k % 5], 0.276);
+    if (near) {
+      if (k % 4 === 0)
+        piece(sway, hips + 0.35, 0.18 - lean, sway, hips + 0.81, 0.04 - lean, 0.32, hair[k % 5], 0.156);
+      if (k % 5 === 1) piece(sway, hips + 0.824, -lean, sway, hips + 0.868, -lean, 0.34, top, 0.47);
+      if (k % 3 === 0) piece(0, hips + 0.112, 0.22, sway, hips + 0.507, 0.221 - lean, 0.35, 0x222637, 0.173);
+      piece(sway - 0.1, hips + 0.715, -lean - 0.15, sway + 0.1, hips + 0.715, -lean - 0.15, 0.045, 0x1a1522);
+    }
+    for (let s of [-1, 1]) {
+      let dx = s * 0.108,
+        a = step * s,
+        sz = sit ? -0.4 : walk ? a * 0.28 : 0;
+      let ankle = sit ? -0.39 : walk ? sz : 0,
+        ay = walk ? 0.085 + 0.107 * max(0, cos(t * 7) * s) : 0.083;
+      let ky = sit ? 0.55 : hips * 0.51 + ay * 0.4,
+        kz = sit ? -0.425 : sz * 0.48 - 0.083;
+      piece(dx, hips, 0, dx, ky, kz, 0.188, jeans);
+      piece(dx, ky, kz, dx * 1.31, ay, ankle, 0.145, jeans);
+      if (near)
+        piece(dx * 1.31, ay, ankle + 0.07, dx * 1.31, ay, ankle - 0.178, 0.131, k % 3 ? 0xd6e4ec : 0x362433);
+      let ex = sway + s * 0.28,
+        ey = hips + 0.24,
+        ez = walk ? -0.1 * a : -0.056,
+        hx = ex,
+        hy = hips + 0.015,
+        hz = walk ? -0.32 * a - 0.085 : -0.13;
+      if (role === 'phone' || role === 'eat') {
+        hy = hips + (role === 'eat' ? 0.5 + 0.13 * beat : 0.683);
+        hx = s * 0.081;
+        hz = -0.316;
+        ez = -0.17;
+      }
+      if (role === 'chat' && s === 1) {
+        hy = hips + 0.35 + beat * 0.15;
+        hz = -0.42;
+        hx = 0.21;
+      }
+      if (dance) {
+        ey += 0.35;
+        ex += s * 0.14;
+        hy = hips + 0.92 + s * beat * 0.19;
+        hx = ex + beat * 0.12;
+        hz = -0.12;
+      }
+      if (role === 'flee') {
+        hx = s * 0.48;
+        hz = -0.27;
+        hy += 0.38;
+      }
+      piece(sway + s * 0.174, hips + 0.45, -lean, ex, ey, ez, 0.148, top);
+      piece(ex, ey, ez, hx, hy, hz, 0.112, k % 2 ? skinTone : top);
+      if (near) piece(hx, hy - 0.044, hz, hx, hy + 0.056, hz, 0.103, skinTone);
+    }
+    if (role === 'phone')
+      piece(
+        0,
+        hips + 0.59,
+        -0.34,
+        0,
+        hips + 0.755,
+        -0.34,
+        0.132,
+        sin(t * 3) > 0.987 ? 0xffffff : 0x7ad5ff,
+        0.052,
+      );
+  }
+  ext.people = (dt, view) => {
+    body.count = 0;
+    for (let a of citizens.concat(townies)) {
+      let { x, z, k, axis } = a;
+      const d = dist(a, view);
+      if (d > (profile.quality ? 90 : 59) || abs(view.y - (a.base || 0)) > 63) continue;
+      let yaw = a.yaw || 0,
+        role = a.role;
+      if (!role) {
+        let side = k % 4 < 2 ? 1 : -1,
+          lng,
+          sign;
+        if (k < 8) {
+          let progress = clamp((lightPhase(a.i, a.j) - 32 - (k % 3) * 0.3) / 10.6, 0, 1);
+          sign = (floor((worldTime + 5 * a.i + 7 * a.j + 220) / 44) + k) % 2 ? 1 : -1;
+          lng = sign * mix(-11.9, 11.9, progress);
+          role = progress > 0 && progress < 1 ? 'walk' : k % 3 ? 'chat' : 'phone';
+        } else {
+          let u = (worldTime * (1.17 + 0.106 * (k % 6)) + a.phase * 17) % 108;
+          sign = side * (u > 54 ? 1 : -1);
+          lng = side * (17 + abs(u - 54));
+          role = abs(u - 54) < 3 ? 'phone' : 'walk';
+        }
+        x += axis ? lng : side * (11.3 + (k % 3) * 0.56);
+        z += axis ? side * (11.3 + (k % 3) * 0.56) : lng;
+        yaw = axis ? (sign * PI) / 2 : sign > 0 ? PI : 0;
+      }
+      let dx = x - player.x,
+        dz = z - player.z,
+        across = dx * cos(player.yaw) + dz * sin(player.yaw),
+        ahead = dx * sin(player.yaw) - dz * cos(player.yaw);
+      if (a.fan || role === 'phone') yaw = angleTo({ x, z }, player);
+      if (a.down && worldTime - a.down.at > 4.5) a.down = null;
+      let danger =
+        !foot &&
+        abs(player.y) < 2 &&
+        player.v > 5 &&
+        ahead > 0 &&
+        ahead < min(33, player.v * 0.86 + 5) &&
+        abs(across) < 3.3;
+      if (danger && !a.down) {
+        a.dodge = worldTime + 1.4;
+        a.escape = player.yaw + ((across > 0 ? 1 : -1) * PI) / 2;
+      }
+      if (a.dodge) {
+        let evac = clamp((a.dodge - worldTime) * 2, 0, 1);
+        a.steps = approach(a.steps || 0, evac * 3, 9, dt);
+        x += sin(a.escape) * a.steps;
+        z -= cos(a.escape) * a.steps;
+        if (evac) {
+          role = 'flee';
+          yaw = a.escape;
+        }
+      }
+      let speed = !a.down && !race && carHit(x, z);
+      if (speed) {
+        a.down = { at: worldTime, vx: sin(player.yaw) * player.v, vz: -cos(player.yaw) * player.v };
+        player.v *= 0.8;
+        chain.points = 0;
+        noise(0.14, 0.18);
+        awardFX('Pedestrian hit');
+        addHeat(1);
+      }
+      if (hypot(x - view.x, z - view.z) > 1.4) draw(a, x, z, 0, yaw, role, d);
+    }
+    body.instanceMatrix.needsUpdate = true;
+    if (body.instanceColor) body.instanceColor.needsUpdate = true;
+  };
+  // Layered engine order, turbine, slip and filtered street sounds. Reuse continuous sources.
+  let mixer = null,
+    check = 0,
+    last = 0,
+    cheer = 0;
+  function node(kind, freq, cut, loop = false) {
+    let ctx = audioCtx,
+      src = loop ? randomNoise(3) : ctx.createOscillator(),
+      gain = ctx.createGain(),
+      filter = ctx.createBiquadFilter();
+    filter.type = loop ? 'bandpass' : 'lowpass';
+    filter.Q.value = loop ? 0.85 : 0.4;
+    filter.frequency.value = cut;
+    if (loop) src.loop = true;
+    else {
+      src.type = kind;
+      src.frequency.value = freq;
+    }
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    return (v, f) => {
+      let t = ctx.currentTime;
+      gain.gain.setTargetAtTime(v, t, 0.057);
+      if (f) (loop ? filter : src).frequency.setTargetAtTime(f, t, 0.04);
+    };
+  }
+  function burst(hz, decay, vol, end) {
+    if (!profile.sound || !audioCtx) return;
+    let src = audioCtx.createOscillator(),
+      gain = audioCtx.createGain(),
+      t = audioCtx.currentTime;
+    src.type = 'triangle';
+    src.frequency.setValueAtTime(hz, t);
+    src.frequency.exponentialRampToValueAtTime(end, t + decay);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    src.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start();
+    src.stop(t + decay);
+  }
+  ext.pop = () => {
+    if (stats.cyl > 1) {
+      burst(154, 0.12, 0.13, 37);
+      noise(0.091, 0.071);
+    }
+  };
+  ext.release = () => {
+    if ([0, 1, 3, 6].includes(profile.garage[profile.car].e)) {
+      burst(1440, 0.24, 0.016, 420);
+      noise(0.21, 0.023);
+    }
+  };
+  ext.cheer = () => {
+    cheer = clock + 1.85;
+  };
+  ext.sound = () => {
+    if (!audioCtx || !engineTone) return;
+    if (!mixer)
+      mixer = [
+        node('triangle', 80, 780),
+        node('sine', 90, 1700),
+        node('sawtooth', 420, 1600),
+        node('', 0, 260, true),
+        node('', 0, 1240, true),
+        node('', 0, 550, true),
+      ];
+    const [bass, turbo, tires, roads, talk, wind] = mixer;
+    let on = profile.sound && ['drive', 'ride', 'show', 'night'].includes(state),
+      inCar = on && !foot && !explosion && state !== 'night';
+    let p = driverPos(),
+      s = abs(player.v),
+      c = stats.cyl,
+      r = player.rpm / stats.redline,
+      e = profile.garage[profile.car].e;
+    let near = ext.inside === 'club' ? 1 : clamp(1 - dist(p, sites[0]) / 53, 0, 1),
+      crowd = clamp(1 - dist(p, sites[1]) / 36, 0, 1);
+    if (!profile.sound) near = 0;
+    bass(inCar ? 0.032 + r * 0.058 : 0, clamp(player.rpm * (c === 1 ? 0.022 : c / 240), 35, 430));
+    turbo(inCar && [0, 1, 3, 6, 7].includes(e) ? 0.028 * r * r : 0, 270 + r * (e === 7 ? 750 : 1430));
+    tires(inCar && s > 8 ? abs(player.drift) * 0.086 : 0, 645 + sin(clock * 29) * 62 + s * 3);
+    roads(on ? 0.032 + 0.045 * clamp(s / 50, 0, 1) : 0, 157 + sin(clock * 1.8) * 68);
+    talk(on ? 0.032 * max(near, crowd) + 0.19 * clamp(cheer - clock, 0, 1) : 0, 840 + sin(clock * 13) * 241);
+    wind(on && foot ? 0.024 : 0, 390);
+    let beat = floor(clock * 3.82);
+    if (near > 0.02 && last !== beat && on) {
+      last = beat;
+      burst(116, 0.2, 0.21 * near, 36);
+      burst([165, 247, 196, 294, 165, 247, 330, 294][beat % 8], 0.32, 0.057 * near, 109);
+    }
+    if (clock > check && on) {
+      check = clock + 2 + Math.random() * 5;
+      if (near + crowd > 0.12)
+        for (let n = 0; n < 6; n++)
+          setTimeout(() => {
+            if (profile.sound && state === 'drive')
+              burst(172 + Math.random() * 104, 0.16, 0.017, 152 + Math.random() * 110);
+          }, n * 122);
+      else if (traffic.some((a) => !a.ghost && dist(a, p) < 45)) {
+        burst(420, 0.36, 0.009, 407);
+        burst(515, 0.37, 0.009, 498);
+      }
+    }
+  };
+})();

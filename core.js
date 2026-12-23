@@ -111,9 +111,19 @@ function fresh() {
   }
   return data;
 }
+const ext = {};
 const profile = read(saveKey, null) || fresh();
+profile.cinema ??= !(
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+);
+profile.vibration ??= true;
+profile.sky ??= 0;
+profile.traffic ??= 1;
+profile.ghost ??= true;
+profile.night ??= { homes: [], relics: [], completed: {}, xp: 0, logs: [] };
 let storageOK = true;
 function save() {
+  if (ext.sandbox) return;
   try {
     localStorage.setItem(saveKey, JSON.stringify(profile));
   } catch {
@@ -127,13 +137,24 @@ function specs(i) {
     lv = c.levels,
     mass = roster[i][6] + motor[2],
     hp = round(motor[1] * (1 + 0.12 * lv[0] + 0.11 * lv[1]));
+  let tune = c.tune || {};
+  let displacement = ((PI / 4) * (tune.bore || 86) ** 2 * (tune.stroke || 86) * motor[4]) / 1e6;
+  if ((tune.bore || tune.stroke || tune.compression) && motor[4] > 1)
+    hp = round(
+      hp * (0.84 + (0.16 * displacement) / (0.5 * motor[4])) * (1 + ((tune.compression || 10) - 10) * 0.016),
+    );
+  let final = tune.final || 1;
   let drag = ['suv', 'pickup'].includes(c.shape) ? 1.03 : c.shape === 'wedge' ? 0.54 : 0.68;
   return {
     hp,
+    displacement,
     mass,
-    maxV: Math.cbrt((hp * 630) / (0.61 * drag)),
-    accel: clamp((hp * 31) / mass, 7, 17) + lv[1] * 0.5,
-    grip: (1 + 0.09 * lv[2]) * Math.pow(1300 / mass, 0.24),
+    maxV: Math.cbrt((hp * 630) / (0.61 * drag)) / Math.sqrt(final),
+    accel: (clamp((hp * 31) / mass, 7, 17) + lv[1] * 0.5) * final,
+    grip:
+      (1 + 0.09 * lv[2]) *
+      Math.pow(1300 / mass, 0.24) *
+      (1 + (tune.springs || 0) * 0.02 - abs(tune.camber || 0) * 0.004),
     nitro: 3.6 + lv[3] * 1.08,
     braking: 21 + lv[4] * 3.15,
     armor: 1 - lv[5] * 0.16,

@@ -179,6 +179,19 @@ function initLife() {
     moveTraffic(a);
     traffic.push(a);
   }
+  for (let j = 0; j < 26; j++) {
+    let a = {
+      path: j % 2 ? loopPath : reverseLoop,
+      s: (loopPath.length * (j + 0.4)) / 26,
+      lane: j % 4 < 2 ? 4 : 9,
+      v: 22,
+      cruise: 22 + (j % 7),
+      extra: true,
+      express: true,
+    };
+    moveTraffic(a);
+    traffic.push(a);
+  }
   flushWorld();
 }
 const reverseLoop = reversePath(loopPath);
@@ -212,7 +225,15 @@ function simulateTraffic(dt) {
   let p = player;
   for (let k = 0; k < traffic.length; k++) {
     let a = traffic[k];
-    a.ghost = intersectsCourse(a);
+    a.ghost =
+      intersectsCourse(a) ||
+      (a.extra && !!race) ||
+      (!race &&
+        !ext.survival?.() &&
+        (profile.traffic === 3 ||
+          (profile.traffic === 0 && k % 3 !== 0) ||
+          (profile.traffic !== 2 && a.extra)));
+    if (a.ghost && a.extra) continue;
     if (a.destroyed > 0) {
       a.destroyed -= dt;
       if (a.destroyed <= 0) {
@@ -220,6 +241,9 @@ function simulateTraffic(dt) {
         a.damage = 0;
       }
       continue;
+    }
+    if (!race && a.express && a.s % 640 < 190) {
+      a.lane = approach(a.lane, (floor(a.s / 640) + k) % 2 ? 5.2 : 10.7, 0.67, dt);
     }
     let room = Infinity;
     if (!a.express) {
@@ -288,7 +312,7 @@ function resetPolice() {
   Object.assign(police, { heat: 0, escape: 0, busted: 0, pressure: 0, trail: [], alert: 0 });
 }
 function addHeat(n) {
-  if (race || foot || explosion || police.alert > 0) return;
+  if (race || ext.activeJob?.() || foot || explosion || police.alert > 0) return;
   police.alert = 3.5;
   police.heat = min(5, police.heat + n);
   police.escape = 0;
@@ -306,7 +330,7 @@ function addHeat(n) {
   toast('Pursuit • Heat ' + police.heat + '  /  Get 95 m clear', 2.6);
 }
 function pursuit(dt) {
-  if (race || foot || explosion) return;
+  if (race || ext.activeJob?.() || foot || explosion) return;
   const p = police,
     v = abs(player.v);
   p.alert = max(0, p.alert - dt);
@@ -369,13 +393,104 @@ function arrest() {
   toast('Caught   −' + money(fine) + '  •  Returned home', 4);
 }
 const lightMesh = new T.InstancedMesh(new T.SphereGeometry(0.295, 7, 5), unlit, 300);
-const peopleMesh = new T.InstancedMesh(cubeGeo, lit, 1400);
+const peopleMesh = new T.InstancedMesh(cubeGeo, lit, 2600);
 for (let o of [lightMesh, peopleMesh]) {
   o.frustumCulled = false;
   o.instanceMatrix.setUsage(T.DynamicDrawUsage);
   scene.add(o);
 }
 const tempColor = new T.Color();
+// Knockable street props at intersection corners, plus sweeping searchlights.
+const propMesh = new T.InstancedMesh(cubeGeo, lit, 500);
+propMesh.frustumCulled = false;
+scene.add(propMesh);
+let props = [];
+const makeProps = () =>
+  signals.flatMap((s, n) =>
+    n % 3
+      ? []
+      : [0, 1, 2].map((i) => ({
+          x: s.x + 1.2 + i * 0.9,
+          z: s.z + 1.2,
+          y: 0.45,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          spin: 0,
+          gone: 0,
+        })),
+  );
+const beamMat = new T.MeshBasicMaterial({
+  color: 0x6f8cff,
+  transparent: true,
+  opacity: 0.07,
+  blending: T.AdditiveBlending,
+  depthWrite: false,
+  side: T.DoubleSide,
+});
+const beamGeo = new T.ConeGeometry(16, 260, 20, 1, true).rotateX(PI).translate(0, 130, 0);
+const searchlights = [
+  [-320, -300],
+  [330, -260],
+  [-300, 310],
+  [340, 300],
+].map(([x, z]) => mesh(scene, beamGeo, beamMat, x, 0, z));
+const tumble = new T.Matrix4(),
+  part = new T.Matrix4();
+// How hard the car is hitting something at (x, z), or 0 for a miss.
+function carHit(x, z) {
+  if (
+    state !== 'drive' ||
+    race?.t < 0 ||
+    foot ||
+    abs(player.y) > 1.5 ||
+    abs(player.v) < 3 ||
+    hypot(x - player.x, z - player.z) > 2.2
+  )
+    return 0;
+  return abs(player.v);
+}
+function propStep(dt, view) {
+  if (!props.length) props = makeProps();
+  propMesh.count = 0;
+  for (let a of props) {
+    if (a.gone && worldTime > a.gone)
+      Object.assign(a, a.home, { gone: 0, spin: 0, y: 0.45, vx: 0, vy: 0, vz: 0 });
+    const speed = !a.gone && carHit(a.x, a.z);
+    if (speed) {
+      a.home = { x: a.x, z: a.z };
+      a.gone = worldTime + 12;
+      a.vx = sin(player.yaw) * player.v * 0.9 + (Math.random() - 0.5) * 8;
+      a.vz = -cos(player.yaw) * player.v * 0.9 + (Math.random() - 0.5) * 8;
+      a.vy = 3 + speed * 0.2;
+      player.v *= 0.96;
+      shake = min(0.4, speed * 0.008);
+      noise(0.12, 0.2);
+    }
+    if (a.gone) {
+      a.vy -= 18 * dt;
+      a.x += a.vx * dt;
+      a.y += a.vy * dt;
+      a.z += a.vz * dt;
+      if (a.y < 0.35) {
+        a.y = 0.35;
+        a.vy = abs(a.vy) * 0.4;
+        a.vx *= 0.82;
+        a.vz *= 0.82;
+      }
+      a.spin += hypot(a.vx, a.vz) * dt * 0.8;
+    }
+    if (dist(view, a) < 130) {
+      stampObject(propMesh, a.x, a.y, a.z, 0.55, 0.9, 0.55, 0xff7a1f, a.spin);
+      stampObject(propMesh, a.x, a.y, a.z, 0.57, 0.2, 0.57, 0xf4f7ff, a.spin);
+    }
+  }
+  propMesh.instanceMatrix.needsUpdate = true;
+  if (propMesh.instanceColor) propMesh.instanceColor.needsUpdate = true;
+  searchlights.forEach((o, i) =>
+    o.rotation.set(sin(worldTime * 0.21 + i * 2) * 0.4, 0, cos(worldTime * 0.17 + i) * 0.4),
+  );
+}
 function stampObject(mesh, x, y, z, w, h, d, c, rz = 0) {
   let i = mesh.count;
   if (i >= mesh.instanceMatrix.count) return;
@@ -442,56 +557,8 @@ function animateCity(dt) {
       );
     }
   }
-  for (let a of citizens) {
-    if (dist(view, a) > 110) continue;
-    let { x, z, k, axis, fan } = a,
-      walk = 0;
-    if (!fan) {
-      let phase = lightPhase(a.i, a.j),
-        side = k % 4 < 2 ? 1 : -1;
-      let t = (worldTime + 5 * a.i + 7 * a.j + 220) / 44;
-      let lng;
-      if (k < 8) {
-        let progress = clamp((phase - 32 - (k % 3) * 0.32) / 10.6, 0, 1);
-        lng = (floor(t) + k) % 2 ? mix(-11.9, 11.9, progress) : mix(11.9, -11.9, progress);
-        if (progress > 0 && progress < 1) walk = 0.14;
-      } else {
-        lng = side * (17 + abs(((worldTime * 1.55 + 23 * k) % 86) - 43));
-        walk = 0.13;
-      }
-      x += axis ? lng : side * (11.55 + (k % 3) * 0.5);
-      z += axis ? side * (11.55 + (k % 3) * 0.5) : lng;
-    }
-    if (hypot(x - p.x, z - p.z) < 2.3 || hypot(x - view.x, z - view.z) < 1.65) continue;
-    let phase = sin(a.phase + worldTime * 8),
-      bounce = fan ? 0.1 * (1 + phase) : 0;
-    stampObject(peopleMesh, x, 1.13 + bounce, z, 0.5, 0.69, 0.34, a.coat);
-    stampObject(peopleMesh, x, 1.66 + bounce, z, 0.328, 0.385, 0.343, k % 3 ? 0x9e685b : 0xebae7b);
-    for (let s of [-1, 1]) {
-      stampObject(
-        peopleMesh,
-        x + s * 0.14,
-        0.44 + bounce,
-        z + walk * phase * s,
-        0.19,
-        0.87,
-        0.2,
-        0x100f24,
-        walk * phase * s,
-      );
-      stampObject(
-        peopleMesh,
-        x + s * 0.31,
-        fan ? 1.52 + bounce : 1.1,
-        z - walk * phase * s,
-        0.14,
-        0.63,
-        0.17,
-        a.coat,
-        fan ? s * (0.6 + phase * 0.4) : 0,
-      );
-    }
-  }
+  ext.people?.(dt, view);
+  propStep(dt, view);
   for (let m of [peopleMesh, lightMesh]) {
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -525,7 +592,8 @@ function animateCity(dt) {
   }
   for (let o of worldCars) o.car.visible = dist(o, view) < [54, 77, 100][profile.quality];
   for (let r of rivals)
-    if (!r.done) {
+    if (r.done) r.car.visible = false;
+    else if (!r.done) {
       r.car.visible = dist(view, r) < 250;
       pose(r.car, r, dt);
     }

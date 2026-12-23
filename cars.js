@@ -197,6 +197,83 @@ const asphaltShadow = new T.MeshBasicMaterial({
   opacity: 0.95,
   depthWrite: false,
 });
+const archGeo = new T.TorusGeometry(1, 0.09, 6, 18, PI),
+  lipGeo = new T.TorusGeometry(0.73, 0.055, 6, 28);
+// Wheel arches, rim lips, calipers, hood stripes, intakes and a full-width tail bar.
+function dressCar(obj, c, { lines, f, r, fz, rz, radius, heavy, bw, height, tails }) {
+  for (let side of [-1, 1]) {
+    for (let z of [fz, rz]) {
+      const x = side * (heavy ? 0.974 : 0.923);
+      const arch = mesh(obj, archGeo, material(0x070912), x + side * 0.06, radius, z);
+      arch.rotation.y = PI / 2;
+      arch.scale.setScalar(radius * 1.12);
+      const lip = mesh(obj, lipGeo, material(0xe4efff), x + side * 0.15, radius, z);
+      lip.rotation.y = PI / 2;
+      lip.scale.setScalar(radius);
+      box(obj, x + side * 0.12, radius + 0.1, z + 0.13, 0.04, 0.16, 0.09, 0xff2b4f);
+    }
+    for (let i = 0; i < 3; i++) box(obj, side * 1.0, 0.45 + i * 0.065, rz - 0.62, 0.03, 0.022, 0.3, 0x070912);
+    const stripe = c.color.toLowerCase() > '#c' ? 0x141a33 : 0xeef4ff;
+    for (let i = 1; i < lines.length; i++) {
+      const [z1, , , t1] = lines[i - 1],
+        [z2, , , t2] = lines[i];
+      if (z2 < -0.7 || z1 > 1.2)
+        beam(obj, [side * 0.17, t1 + 0.03, z1], [side * 0.17, t2 + 0.03, z2], 0.085, stripe);
+    }
+  }
+  box(obj, 0, height - 0.096, r + 0.05, bw * 1.2, 0.025, 0.02, tails);
+  box(obj, 0, 0.21, f - 0.09, 0.9, 0.07, 0.04, 0x39425f);
+}
+// Only the detailed player model gets its own deformable panels. Traffic reuses each shell.
+const crackInk = new T.LineBasicMaterial({ color: 0xcbecfa, transparent: true, opacity: 0.82 });
+function crackedGlass(parent, k, d, h, base) {
+  const points = [];
+  const at = (x, t) =>
+    new V(x, mix(h - 0.025, base + 0.025, t) + 0.036 - 0.027 * abs(x), mix(k, d, t) + 0.018);
+  const r = seedRand(9294);
+  for (let i = 0; i < 11; i++) {
+    let a = (i * TAU) / 11,
+      u = 0.18,
+      t = 0.51;
+    for (let j = 0; j < 4; j++) {
+      let x = clamp(u + cos(a) * (0.034 + r() * 0.089) + 0.03 * (r() - 0.5), -0.52, 0.58),
+        s = clamp(t + sin(a) * 0.102 + 0.032 * (r() - 0.5), 0.07, 0.93);
+      points.push(at(u, t), at(x, s));
+      u = x;
+      t = s;
+    }
+  }
+  let lines = new T.LineSegments(new T.BufferGeometry().setFromPoints(points), crackInk);
+  parent.add(lines);
+  lines.visible = false;
+  return lines;
+}
+function dent(data, damage) {
+  let step = floor(damage / 8);
+  if (step === data.dent) return;
+  data.dent = step;
+  data.cracks.visible = damage >= 48;
+  const intensity = clamp((step - 1) / 10, 0, 1);
+  for (let [panel, original] of data.panels) {
+    const pos = panel.attributes.position,
+      base = original.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = base.getX(i),
+        y = base.getY(i),
+        z = base.getZ(i);
+      const force = clamp((abs(z) - 1.15) * 1.25, 0, 1) * intensity * clamp((y - 0.16) * 2, 0, 1);
+      const fold = sin(12 * x + 6 * y + 2 * z);
+      pos.setXYZ(
+        i,
+        x * (1 - 0.083 * force),
+        y + fold * 0.098 * force,
+        z - Math.sign(z) * (0.096 + 0.074 * fold) * force,
+      );
+    }
+    pos.needsUpdate = true;
+    panel.computeVertexNormals();
+  }
+}
 function vehicle(c, detail = true) {
   let obj = new T.Group(),
     s = c.shape,
@@ -222,7 +299,12 @@ function vehicle(c, detail = true) {
   });
   let trim = 0x080b18,
     metal = 0xa9bbd4;
-  for (let part of [geo.hull, geo.nose, geo.rear, geo.roof]) mesh(obj, part, paint);
+  const panels = [];
+  for (let part of [geo.hull, geo.nose, geo.rear, geo.roof]) {
+    const instance = detail && part !== geo.roof ? part.clone() : part;
+    mesh(obj, instance, paint);
+    if (part !== instance) panels.push([instance, part]);
+  }
   for (let window of geo.glass) mesh(obj, window, glass);
   let [a, b, k, d, h] = roofs[s],
     base = heavy ? 1 : 0.75;
@@ -297,7 +379,14 @@ function vehicle(c, detail = true) {
   for (let j of [-1, 1]) box(obj, j * bw * 0.632, height - 0.096, r + 0.052, bw * 0.47, 0.089, 0.022, tails);
   box(obj, 0, 0.352, r + 0.063, 0.505, 0.164, 0.04, trim, false);
   if (detail) {
-    let plate = mesh(obj, planeGeo, painted('LUMA  81', 256, 80, '#c6d4f0', '#0a1328'), 0, 0.352, r + 0.086);
+    let plate = mesh(
+      obj,
+      planeGeo,
+      painted(c.tune?.plate || 'LUMA  81', 256, 80, '#c6d4f0', '#0a1328'),
+      0,
+      0.352,
+      r + 0.086,
+    );
     plate.scale.set(0.463, 0.13, 1);
   }
   if (detail) {
@@ -313,6 +402,7 @@ function vehicle(c, detail = true) {
       if (c.spoiler === 2)
         for (let j of [-1, 1]) breakables.push(box(obj, j * 1.027, y, r - 0.21, 0.032, 0.199, 0.32, paint));
     }
+    dressCar(obj, c, { lines, f, r, fz, rz, radius: tireRadius, heavy, bw, height, tails });
     let shadow = mesh(obj, planeGeo, asphaltShadow, 0, 0.047, 0);
     shadow.rotation.x = -PI / 2;
     shadow.scale.set(5, 7, 1);
@@ -337,14 +427,64 @@ function vehicle(c, detail = true) {
       pool.layers.set(1);
     }
   }
-  obj.userData = { wheels, breakables, tails, paint, original: new T.Color(c.color), radius: tireRadius };
+  let chassis;
+  if (detail) {
+    chassis = new T.Group();
+    for (let o of [...obj.children]) if (!wheels.includes(o) && o.material?.map !== softDot) chassis.add(o);
+    obj.add(chassis);
+    const kit = c.tune || {};
+    if (kit.wide)
+      for (let side of [-1, 1])
+        for (let z of [fz, rz]) {
+          let arch = mesh(chassis, archGeo, paint, side * 1.023, tireRadius, z);
+          arch.rotation.y = PI / 2;
+          arch.scale.setScalar(tireRadius * 1.19);
+        }
+    if (kit.wrap)
+      for (let side of [-1, 1])
+        for (let j = 0; j < 3; j++) {
+          let slash = box(
+            chassis,
+            0.961 * side,
+            0.51,
+            0.1 + j * 0.18,
+            0.022,
+            0.38,
+            0.079,
+            kit.wrap === 1 ? 0xeafdfa : 0xe41365,
+            false,
+          );
+          slash.rotation.x = 0.7;
+        }
+  }
+  obj.userData = {
+    chassis,
+    panels,
+    dent: 0,
+    cracks: detail ? crackedGlass(chassis, k, d, h, base) : null,
+    setup: c.tune || {},
+    wheels,
+    breakables,
+    tails,
+    paint,
+    original: new T.Color(c.color),
+    radius: tireRadius,
+  };
   if (!detail) compactVehicle(obj);
   scene.add(obj);
   return obj;
 }
 function removeCar(car) {
   if (!car) return;
-  scene.remove(car);
+  car.removeFromParent();
+  for (const [panel] of car.userData.panels) panel.dispose();
+  car.userData.cracks?.geometry.dispose();
+  if (!car.userData.chassis)
+    for (let o of car.children)
+      if (o.isMesh && o.userData.baked) {
+        o.geometry.dispose();
+        if (o.material.vertexColors) o.material.dispose();
+      }
   car.userData.paint.dispose();
   car.userData.tails.dispose();
   car.traverse((o) => {
@@ -356,7 +496,23 @@ function pose(car, p, dt) {
   car.rotation.order = 'YXZ';
   car.rotation.set(p.pitch || 0, -p.yaw, p.roll || 0);
   let data = car.userData;
-  for (let wheel of data.wheels) wheel.rotation.x -= ((p.v || 0) * dt) / data.radius;
+  if (data.chassis) {
+    dent(data, p.damage || 0);
+    let kit = data.setup;
+    data.chassis.rotation.x = p.load || 0;
+    data.chassis.position.y =
+      -(kit.springs || 0) * 0.016 + sin(worldTime * 13) * min(0.012, abs(p.v || 0) * 0.00024);
+    for (let wheel of data.wheels) {
+      let front = wheel.position.z < 0,
+        sgn = Math.sign(wheel.position.x);
+      wheel.rotation.order = 'YZX';
+      wheel.rotation.y = front ? -(p.steer || 0) * 0.43 + (p.drift || 0) * 0.58 : 0;
+      wheel.rotation.z = ((kit.camber || 0) * sgn * PI) / 180;
+      wheel.position.y = data.radius - wheel.position.x * (p.roll || 0);
+      const spin = !front && (p.boost || abs(p.drift) > 0.13) ? 1.36 : 1;
+      wheel.rotation.x -= ((p.v || 0) * spin * dt) / data.radius;
+    }
+  }
   data.tails.color.set(p.brake ? 0xff6677 : 0xe90631);
   for (let i = 0; i < data.breakables.length; i++)
     data.breakables[i].visible = (p.damage || 0) < (i < 2 ? 36 + i * 19 : 72);
@@ -398,6 +554,7 @@ function compactVehicle(obj) {
       row.material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
     }
     let part = mesh(obj, g, row.material);
+    part.userData.baked = true;
     part.layers.set(1);
   }
 }
