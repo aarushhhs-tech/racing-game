@@ -2,7 +2,7 @@
 // The game reads a positional pad (south/east/west/north). Keep the physical
 // layout on the road, and use the printed A/B labels for Nintendo menus.
 const controllers = (() => {
-  const nintendoId = /nintendo|joy[ -]?con|switch.*pro|pro controller|\b057e\b/i;
+  const nintendoId = /nintendo|joy[ -]?con|switch.*pro|pro controller|057e|1406/i;
   const layouts = ['Auto detect', 'Nintendo • standard', 'Nintendo • raw USB', 'Standard gamepad'];
   let current = null,
     signature = '',
@@ -12,7 +12,8 @@ const controllers = (() => {
     if (
       (g.mapping === 'standard' && profile.padLayout !== 2) ||
       profile.padLayout === 1 ||
-      profile.padLayout === 3
+      profile.padLayout === 3 ||
+      (!nintendo && profile.padLayout !== 2)
     )
       return g;
     const read = (i) => g.buttons[i]?.value ?? +!!g.buttons[i]?.pressed;
@@ -38,7 +39,7 @@ const controllers = (() => {
     try {
       all = Array.from(navigator.getGamepads?.() || []).filter((p) => p && p.connected !== false);
     } catch {}
-    const active = all.find((p) => p.buttons.some((b) => b.pressed || b.value > 0.46));
+    const active = all.find((p) => p.buttons.some((b) => b.pressed || b.value > 0.46) || Math.abs(p.axes[0] || 0) > 0.25 || Math.abs(p.axes[1] || 0) > 0.25);
     const g =
       active ||
       all.find((p) => p.index === current?.index) ||
