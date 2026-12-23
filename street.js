@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  const permanentCount = events.length;
   const tile = ext.tile,
     steps = [
       ['tag', 'Hot tag', 'Tag a rival before time runs out.'],
@@ -116,13 +117,13 @@
       ...e,
       ...overrides,
       custom: key,
-      id: 13,
+      id: permanentCount,
       prize: overrides.prize || 4500,
       rep: overrides.rep || 50,
     };
     custom.start = custom.route.points[0];
     custom.distance = custom.route.length * custom.laps;
-    events[13] = custom;
+    events[permanentCount] = custom;
     beginRace(custom);
   }
   function stage() {
@@ -167,7 +168,7 @@
   };
   ext.clearEvent = () => {
     if (race?.e.custom) {
-      events.length = 13;
+      events.length = permanentCount;
       selected = 0;
       restore();
     }

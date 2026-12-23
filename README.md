@@ -1,6 +1,17 @@
-# Apex Shift • Afterglow
+# Apex Shift • Afterglow | V13 Unlimited
 
-[Play in your browser](https://aarushhhs-tech.github.io/racing-game/) · [Open the previous Midnight edition](https://aarushhhs-tech.github.io/racing-game/classic.html)
+Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
+
+## Try a five-minute session
+
+1. Choose **Quick play → Your character** to set your name, complexion, outfit, hair and accessories.
+2. Return to **Quick play**. Try Broadway Run for a sprint, Laser Line for a drag race, or Pulse Rally for a paddle game. A daily goal pays $2,500 and 50 REP once per local calendar day.
+3. At **Lucky Gate**, walk to the labeled tables with W/S and A/D and press Enter, or use the venue menu. Roulette, High / Low, blackjack and five-card draw use fictional cash. Slots and race betting are in the Lucky Gate menu.
+4. In free roam stop and press **F**. Walk with WASD, sprint with Shift, jump with Space and wave with G. Greet a named local near Club Ion, Miso 24, the park or the dealer, then follow the GPS and stop at the destination. Press R to return to the car.
+5. Open **U** at home or during quiet free roam. Luma Link contains contacts, businesses, wardrobe, music and private challenges. Businesses pay each kilometer driven in free roam. Cruise mode disables impact damage and heat in ordinary free roam. Adaptive quality lowers resolution after sustained slow frames.
+6. Use **T → Workshop → Engine lab** to set manual shifting in free roam, choose power delivery and fit stripes, a splitter and a diffuser. Try rear bias on a wet road, then compare an all-wheel launch. Buy a home or villa through Places to change its decor and set your spawn.
+
+New careers own the Kairo and custom slot. Existing saves retain the cars they own. Use **Sandbox** for instant access to every car. Saves use local browser storage. A standalone file, a local server and the published website may have separate saves. Keep the same browser and location to continue a career.
 
 Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **Race map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
 
@@ -21,7 +32,7 @@ For music, press **P**, paste a Spotify track, playlist or album link, then star
 
 Both players should open **T → Friends** on the same version. One chooses **Host** and shares the invitation privately. The other pastes it, chooses **Join** and sends the reply code back. The host pastes that reply and chooses **Connect**. Keep the Friends panel open on both devices until the session starts.
 
-Cruise with a purple non-contact car and map marker or challenge a friend to two laps of Prism Grand Prix. Each device simulates its own traffic, AI and timer. Race results compare elapsed times. The direct WebRTC connection uses Cloudflare STUN for discovery and may expose your IP address to your peer. Only pair with someone you trust. There’s no public lobby, relay server or shared account. If live connections are blocked, use **Race a time** instead.
+Cruise with a purple non-contact car and map marker or challenge a friend on Prism Grand Prix, Laser Line, Broadway Run or Midtown Loop. Each device simulates its own traffic, AI and timer. Race results compare elapsed times. The direct WebRTC connection uses Cloudflare STUN for discovery and may expose your IP address to your peer. Only pair with someone you trust. There’s no public lobby, relay server or shared account. If live connections are blocked, use **Race a time** instead.
 
 ## Street career
 
@@ -59,7 +70,7 @@ Your browser saves progress on this site. On first launch, Afterglow copies Midn
 | Accelerate / brake and reverse | W / S or up / down | RT / LT |
 | Handbrake | Space | X |
 | Nitro or sprint on foot | Shift | A |
-| Shift down / up in a drag | Q / E | LB / RB |
+| Shift down / up in a drag or manual free roam | Q / E | LB / RB |
 | Camera | C | Y |
 | Interact at a marker | Enter | B |
 | Race map | M | D-pad up |
@@ -73,7 +84,9 @@ Your browser saves progress on this site. On first launch, Afterglow copies Midn
 | Route to Kai Works | K | Pause menu |
 | Exit stopped car or get back in | F | D-pad down |
 | Reset car or return on foot | R | D-pad left |
-| Horn | H | Click left stick |
+| Horn in car / wave on foot | H / G | Click left stick |
+| Jump on foot | Space | X |
+| Phone | U | City guide |
 | Pause | Esc | Menu |
 | Navigate menus | Tab, Enter and Esc | D-pad, A and B |
 
@@ -85,4 +98,9 @@ Press a button after connecting a controller to activate it in the browser. Race
 
 Open index.html in a WebGL-capable browser or serve the folder with `python -m http.server 8000` and open [localhost](http://localhost:8000/). No build step or external asset downloads are required. Three.js is included under the [MIT license](THREE-LICENSE.txt). The car geometry, city, textures, post-processing and sounds are generated in code.
 
-Run `node tests/smoke.cjs` from the project root for a headless simulation of all 13 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. For browser tests, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then run `python tests/browser.py`. Set the CHROMIUM environment variable to use a locally installed browser instead. This creates an isolated browser context and tests WebGL rendering, menus, mini-games, career isolation, a drag race, replay, challenges, time codes and all venue entrances. Physical controllers, live network pairing and Spotify playback require separate checks.
+Run `node tests/smoke.cjs` from the project root for a headless simulation of all 15 routes, GPS connectivity, the garage roster, drift and nitro mechanics, heat, recovery, payouts and saved progress. For browser tests, install Playwright with `python -m pip install playwright` and `python -m playwright install chromium`, then run `python tests/browser.py`. Set the CHROMIUM environment variable to use a locally installed browser instead. This creates an isolated browser context and tests WebGL rendering, menus, mini-games, career isolation, a drag race, replay, challenges, time codes and all venue entrances. Physical controllers, live network pairing and Spotify playback require separate checks.
+
+
+Run `python tests/lifestyle.py` to check character changes, casino outcomes, property decor, shopping, manual driving and Quick play. Run `python tests/pair.py` to check invitations and a synchronized course selection across two tabs. It substitutes a local browser channel for WebRTC, so NAT traversal and internet connectivity still require testing on separate devices.
+
+Run `python standalone.py` to rebuild the standalone HTML in the parent folder. The optional streaming player and remote multiplayer require a network connection.

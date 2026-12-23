@@ -87,6 +87,7 @@ function homeScreen() {
     bar() +
     '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>AFTERGLOW</div><div class=nav>' +
     primary('drive', 'Enter city') +
+    btn('quick', 'Quick play <span class=cyan>▶</span>') +
     btn('map', 'Race map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
     btn('night', 'City guide <span class="numbers cyan">T  /  EXPLORE</span>') +
     btn('garage', 'Garage <span class="numbers cyan">' + profile.owned.length + ' CARS</span>') +
@@ -313,7 +314,7 @@ function preferences() {
       selectOptions(['Light', 'Regular', 'Busy', 'Empty'], profile.traffic) +
       '</select></label>' +
       btn('assist', 'Corner braking assist　' + (profile.assist === false ? 'Off' : 'On'), 'full') +
-      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>T opens the city guide. Use J to accept a street invite. V opens photo mode. P toggles radio. F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets and right takes a rival invite. View opens the city guide. Click the right stick for the drone. Menu pauses.</p><small>' +
+      '<p>WASD or arrows to drive. Hold S to reverse. Space slides, Shift boosts. Q / E shifts in a drag. C changes view and R resets.</p><p>T opens the city guide. U opens your phone. G waves and Space jumps on foot. Use J to accept a street invite. V opens photo mode. P toggles radio. F exits a stopped car or gets you back in. Enter interacts. M opens the map. K routes to Kai Works. H honks. Esc pauses.</p><p>Controller • Stick to steer, triggers to drive, X to slide, A to boost, Y camera, B interact, LB / RB shift. D-pad down walks, up opens map, left resets and right takes a rival invite. View opens the city guide. Click the right stick for the drone. Menu pauses.</p><small>' +
       (storageOK ? 'Progress saved in this browser' : 'Local storage unavailable • session only') +
       '</small>',
   );
@@ -663,7 +664,13 @@ function mapLabels(ctx, xy, w) {
   ctx.font = 'bold 11px monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  [[-120, -250], [-520, 520], [430, -330], [119, 760], [-420, -1065]].forEach((q, i) => {
+  [
+    [-120, -250],
+    [-520, 520],
+    [430, -330],
+    [119, 760],
+    [-420, -1065],
+  ].forEach((q, i) => {
     let [x, y] = xy(point(...q)),
       half = ctx.measureText(cityNames[i]).width / 2 + 6;
     x = max(half + 4, min(w - half - 4, x));
@@ -721,7 +728,9 @@ function drawMap(small) {
     top = small ? 0 : key ? 48 : 36,
     foot_ = small ? 0 : key ? 52 : 10,
     b = small ? null : mapBounds(),
-    scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 32) / (b.x1 - b.x0), (h - top - foot_) / (b.z1 - b.z0)),
+    scale = small
+      ? w / (player.v > 39 ? 650 : 458)
+      : min((w - 32) / (b.x1 - b.x0), (h - top - foot_) / (b.z1 - b.z0)),
     // Markers shrink with the map so a phone does not turn into a pile of dots.
     k = small ? 1 : max(0.5, min(1, w / 600));
   let cx = small ? p.x : (b.x0 + b.x1) / 2,
@@ -753,7 +762,13 @@ function drawMap(small) {
     ctx.fillStyle = color;
     ctx.fill();
   }
-  [[-120, -105], [-427, 372], [363, -230], [119, 621], [-169, -1065]].forEach((q, i) => {
+  [
+    [-120, -105],
+    [-427, 372],
+    [363, -230],
+    [119, 621],
+    [-169, -1065],
+  ].forEach((q, i) => {
     let [x, y] = xy(point(...q)),
       r = 260 * scale,
       g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -772,7 +787,11 @@ function drawMap(small) {
     ctx.fillStyle = i === 2 ? '#14291f' : '#111730';
     ctx.fill();
   });
-  for (let [list, color] of [[forests, '#1c4a3c'], [hills, '#2b4d3a'], [lakes, '#1d6688']])
+  for (let [list, color] of [
+    [forests, '#1c4a3c'],
+    [hills, '#2b4d3a'],
+    [lakes, '#1d6688'],
+  ])
     for (let o of list) {
       ctx.beginPath();
       for (let k = 0; k < 24; k++) {
@@ -873,7 +892,15 @@ function hudUpdate() {
     u = gamepadActive;
   let card =
     '<small class=cyan>' +
-    (p.x < -600 ? 'Outback' : p.y < -6 ? 'B1 • Car meet' : p.z > 1120 ? 'Midtown' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
+    (p.x < -600
+      ? 'Outback'
+      : p.y < -6
+        ? 'B1 • Car meet'
+        : p.z > 1120
+          ? 'Midtown'
+          : p.z > 585
+            ? 'South Coast'
+            : cityNames[avenue(p.x, p.z)]) +
     '</small>';
   hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion || ext.activeJob?.());
   if (race) {
@@ -947,7 +974,7 @@ function hudUpdate() {
   else if (police.heat) cue = police.escape > 0 ? 'Stay clear to escape' : 'Open a 95 m gap';
   else if (hit)
     cue = '<button data-code=Enter>' + (u ? 'B' : 'Enter') + '  /  ' + escapeHTML(hit.name) + '</button>';
-  else if (foot) cue = 'F • Return to car';
+  else if (foot) cue = 'F • Return　 Space • Jump　 G • Wave';
   write('cue', ext.activeJob?.() ? '' : cue);
   write('count', race && race.t < 0.85 ? (race.t < 0 ? String(Math.ceil(-race.t)) : 'GO!') : '');
   write(
@@ -991,6 +1018,7 @@ function press(code) {
   } else if (code === 'KeyE') shiftGear(1);
   else if (code === 'KeyQ') shiftGear(-1);
   else if (code === 'KeyH') {
+    ext.honk?.();
     tone(380, 0.48);
     tone(495, 0.45);
   }
@@ -1029,7 +1057,7 @@ window.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('pointerup', () => (dragging = null));
 function menuItems() {
-  return [...menu.querySelectorAll('button:not(:disabled),select,input[type=color]')];
+  return [...menu.querySelectorAll('button:not(:disabled):not([hidden]),select,input[type=color]')];
 }
 function focusMenu(i) {
   let list = menuItems();
@@ -1057,7 +1085,9 @@ function controls() {
       drift: b[2] > 0.5,
       boost: b[0] > 0.5,
     };
-    if (ext.pad?.(g, hit)) {
+    if (state === 'drive' && foot && hit(2)) press('Space');
+    else if (state === 'drive' && foot && hit(10)) press('KeyG');
+    else if (ext.pad?.(g, hit)) {
     } else if (state === 'drive') {
       for (let [i, key] of [
         [15, 'KeyJ'],
@@ -1136,7 +1166,7 @@ function loop(t) {
   clock += dt;
   let input = controls();
   if (state === 'drive') {
-    for (let remaining = dt; remaining > 0.000001 && state === 'drive'; ) {
+    for (let remaining = dt; remaining > 0.000001 && state === 'drive';) {
       let step = min(remaining, 1 / 90);
       worldTime += step;
       simulate(step, input);
@@ -1206,9 +1236,15 @@ function standardPad(g) {
     on(0.45, 0.95),
     on(-0.6, -0.1),
   );
-  return { buttons, axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5] ?? g.axes[3]], vibrationActuator: g.vibrationActuator };
+  return {
+    buttons,
+    axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5] ?? g.axes[3]],
+    vibrationActuator: g.vibrationActuator,
+  };
 }
-window.addEventListener('gamepadconnected', () => toast('Controller connected: ZR gas, ZL brake, B nitro, Y drift', 5));
+window.addEventListener('gamepadconnected', () =>
+  toast('Controller connected: ZR gas, ZL brake, B nitro, Y drift', 5),
+);
 // Mouse driving: hold left for nitro, right for handbrake, wheel changes camera.
 const stage = $('screen');
 stage.addEventListener('contextmenu', (e) => e.preventDefault());

@@ -179,6 +179,7 @@
             ? 'Push • Stake returned'
             : 'Dealer wins  −' + money(stake);
       stake = 0;
+      ext.credit?.('play');
       save();
       cash();
       renderCards(true);
@@ -321,6 +322,8 @@
     }
     reset();
     function end() {
+      if (done) return;
+      if (id === 'basket') ext.credit?.('hoop');
       done = true;
       let prize = points * (id === 'dart' ? 7 : id === 'pool' ? 175 : 85);
       if (id === 'gym' && points >= 3) {

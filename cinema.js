@@ -370,7 +370,8 @@
     if (t < -3) {
       hud.classList.add('grid');
       let f = ramp((t + 5) / 2);
-      look(player, PI - 0.43 - 0.84 * f, 8.3 - 3.5 * f, 1.9 - 1.09 * f, 53, 0.71, -1.25 * (1 - f));
+      if (f < 0.38 && rivals.length) look(rivals[0], PI + 0.45 + f, 5.6, 0.78 + f, 51, 0.75);
+      else look(player, PI - 0.43 - 0.84 * f, 8.3 - 3.5 * f, 1.9 - 1.09 * f, 53, 0.71, -1.25 * (1 - f));
       return;
     }
     hud.classList.remove('grid');

@@ -62,6 +62,7 @@ function rupture(a, fire = false) {
   }
 }
 function impact(speed, other, wall = false) {
+  if (ext.relaxed?.()) return;
   if (hitWait > 0 || explosion || speed < 4) return;
   let harm = min(70, max(1, (speed - 3) * (wall ? 0.77 : 1.21) * stats.armor));
   ext.impact?.(speed);

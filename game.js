@@ -79,7 +79,15 @@ eventDef(4, 'Cloud Nine', 'Drift', climbPath, 1, 23500, 190, '', 1300);
 eventDef(4, 'The Last Light', 'Sprint', reversePath(climbPath), 1, 50000, 300, 'Sol');
 const midPath = (...n) => rawPath(...n.map(([i, j]) => midNode(i, j)));
 eventDef(0, 'Broadway Run', 'Sprint', midPath([0, 0], [1, 2], [2, 4], [3, 6], [4, 8]), 1, 14000, 120);
-eventDef(0, 'Midtown Loop', 'Circuit', midPath([1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [2, 4], [1, 4], [1, 3], [1, 2]), 2, 16000, 130);
+eventDef(
+  0,
+  'Midtown Loop',
+  'Circuit',
+  midPath([1, 2], [2, 2], [3, 2], [3, 3], [3, 4], [2, 4], [1, 4], [1, 3], [1, 2]),
+  2,
+  16000,
+  130,
+);
 
 const rivalStyles = [
   { name: 'Nova', speed: 44, corner: 0.78, accel: 7.8, color: '#ff3765', label: 'late braker' },
@@ -404,6 +412,10 @@ function resetPosition() {
   }
 }
 function shiftGear(dir) {
+  if (!race && ext.manual?.() && !foot && !ext.activeJob?.()) {
+    player.gear = clamp(player.gear + dir, 1, 6);
+    return;
+  }
   if (!race || race.e.type !== 'Drag' || race.t < 0 || race.shiftTime > 0) return;
   let gear = clamp(player.gear + dir, 1, 6);
   if (gear === player.gear) return;
@@ -567,7 +579,9 @@ function driveStep(dt, input) {
     v = p.v,
     vPrev = v,
     speed = abs(v),
-    gearbox = race?.e.type === 'Drag';
+    manual = !race && !ext.activeJob?.() && ext.manual?.(),
+    gearbox = manual || race?.e.type === 'Drag';
+  const feel = ext.dynamics?.(p, speed) || { grip: 1, brake: 1 };
   let turn = input.turn,
     gas = input.gas,
     brake = input.brake;
@@ -595,20 +609,24 @@ function driveStep(dt, input) {
   p.rpm = stats.redline * clamp(speed / cap + (speed < 3 ? 0.13 + gas * 0.11 : 0), 0.14, 1);
   if (race) race.shiftTime = max(0, race.shiftTime - dt);
   let power = stats.accel * (1 - p.damage * 0.0028) * (1 - Math.pow(speed / stats.maxV, 2.2));
+  let drive = profile.garage[profile.car].tune?.drive;
+  if (drive === 2) power *= v < 21 ? 1.13 : 0.97;
+  if (drive === 1) power *= v < 16 ? 0.93 : 1.06;
   power /= Math.sqrt(ratios?.[p.gear - 1] || 1);
   if (gearbox) {
-    if (race.shiftTime > 0) power = 0;
+    if (race?.shiftTime > 0) power = 0;
     else power *= clamp((speed / cap) * 1.4 + 0.25, 0.45, 1);
   }
-  v += (gas * (v < 0 ? 22 : power) - brake * (v > 0 ? stats.braking : 7) + (boost ? 14 : 0)) * dt;
+  v +=
+    (gas * (v < 0 ? 22 : power) - brake * (v > 0 ? stats.braking * feel.brake : 7) + (boost ? 14 : 0)) * dt;
   if (gearbox && v > cap + (p.gear === 6 ? 15 : 0)) v = max(cap + (p.gear === 6 ? 15 : 0), v - dt * 26);
   let drag = 0.65 + (gas < 0.01 ? 1.55 : 0) + (drift ? 6.3 : 0) + abs(p.steer) * speed * 0.082;
   v = Math.sign(v) * max(0, abs(v) - drag * dt);
   p.v = clamp(v, -13, stats.maxV + 16);
   p.load = approach(p.load || 0, clamp((p.v - vPrev) / dt, -27, 27) * 0.002, 8, dt);
   p.steer = approach(p.steer, turn, drift ? 6 : 10, dt);
-  let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip;
-  if (gearbox) steerRate *= 0.4;
+  let steerRate = clamp(2.15 / (1 + speed * 0.025), 0.56, 1.95) * stats.grip * feel.grip;
+  if (gearbox && !manual) steerRate *= 0.4;
   let steering = p.steer * clamp(v / 6, -1, 1);
   p.yaw = delta(p.yaw + steering * (drift ? max(1.72, steerRate * 1.37) : steerRate) * dt);
   p.drift = approach(
@@ -632,7 +650,7 @@ function driveStep(dt, input) {
     p.z = clamp(p.z, -1000, 2300);
     p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
     // Dirt mounds every so often launch the car.
-    const bump = Math.hypot(((p.x % 140) + 140) % 140 - 70, ((p.z % 140) + 140) % 140 - 70) < 7;
+    const bump = Math.hypot((((p.x % 140) + 140) % 140) - 70, (((p.z % 140) + 140) % 140) - 70) < 7;
     if (bump && p.y <= ground(p.x, p.z) + 0.1 && p.v > 18) p.vy = p.v * 0.28;
     p.vy = (p.vy || 0) - 24 * dt;
     p.y += p.vy * dt;
@@ -670,10 +688,18 @@ function driveStep(dt, input) {
 }
 function walkStep(dt, input) {
   foot.yaw += input.turn * dt * 2.75;
-  foot.v = (input.gas - input.brake) * (input.boost ? 8 + min(4, profile.night.xp * 0.1) : 4.6);
+  foot.v = approach(
+    foot.v,
+    (input.gas - input.brake) * (input.boost ? 8 + min(4, profile.night.xp * 0.1) : 4.6),
+    13,
+    dt,
+  );
+  foot.jump = Math.max(0, (foot.jump || 0) - dt);
+  foot.gait = (foot.gait || 0) + foot.v * dt * 2.35;
   let next = { x: foot.x + sin(foot.yaw) * foot.v * dt, z: foot.z - cos(foot.yaw) * foot.v * dt };
   let q = surface(next);
-  if (q.edge < 1.27 && dist(player, next) > 1.06) Object.assign(foot, next, { y: q.y });
+  if ((q.edge < 2.2 || (next.x < -600 && next.x > -1840 && abs(next.z) < 925)) && dist(player, next) > 1.06)
+    Object.assign(foot, next, { y: q.edge > 2.2 ? 0 : q.y });
 }
 function updateView(dt) {
   let p = driverPos(),
@@ -690,7 +716,11 @@ function updateView(dt) {
   height += vista * 4.7;
   look += vista * 9;
   // Pull the camera in around corners instead of passing through a facade.
-  while (back > 2.5 && p.x > -600 && surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3)
+  while (
+    back > 2.5 &&
+    p.x > -600 &&
+    surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3
+  )
     back -= 0.6;
   let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
   cam.position.set(

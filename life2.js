@@ -70,9 +70,17 @@
         s.a.z + (s.b.z - s.a.z) * c.t + Math.sin(s.heading) * off,
       );
       c.g.rotation.y = Math.atan2((s.b.x - s.a.x) * c.dir, (s.b.z - s.a.z) * c.dir);
-      c.g.visible = !race && dist(p, c.g.position) < 420;
+      c.g.visible =
+        !race && profile.traffic !== 3 && dist(p, c.g.position) < [145, 255, 420][profile.quality];
       // Bumping one knocks your speed down.
-      if (c.g.visible && !foot && state === 'drive' && dist(p, c.g.position) < 3.2 && Math.abs(p.y - c.g.position.y) < 3 && Math.abs(player.v) > 8) {
+      if (
+        c.g.visible &&
+        !foot &&
+        state === 'drive' &&
+        dist(p, c.g.position) < 3.2 &&
+        Math.abs(p.y - c.g.position.y) < 3 &&
+        Math.abs(player.v) > 8
+      ) {
         impact(Math.abs(player.v) * 0.5, null, true);
         player.v *= 0.55;
       }

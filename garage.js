@@ -136,6 +136,46 @@
             0,
           )
         : '') +
+      setting(
+        'transmission',
+        'Transmission',
+        [
+          [0, 'Auto'],
+          [1, 'Manual Q / E'],
+        ],
+        0,
+      ) +
+      setting(
+        'drive',
+        'Power delivery',
+        [
+          [0, 'Balanced'],
+          [1, 'Rear bias'],
+          [2, 'All wheel'],
+        ],
+        0,
+      ) +
+      setting(
+        'aero',
+        'Splitter & diffuser',
+        [
+          [0, 'Factory'],
+          [1, 'Carbon'],
+          [2, 'Redline'],
+        ],
+        0,
+      ) +
+      setting(
+        'stripe',
+        'Racing stripe',
+        [
+          [0, 'None'],
+          [1, 'Pearl'],
+          [2, 'Onyx'],
+          [3, 'Flame'],
+        ],
+        0,
+      ) +
       dial('springs', 'Ride height', [0, 1, 2, 3], 0, ' steps lower') +
       dial('camber', 'Camber', [0, 2, 4, 6], 0, '°') +
       setting(

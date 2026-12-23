@@ -52,6 +52,10 @@
           : 'Finish a career race for today’s bonus of $2,000.',
       ) +
       '<div class=tiles>' +
+      item('phone', 'Phone', 'Contacts, businesses and preferences', 'U') +
+      item('rally', 'Pulse rally', 'Arcade • Keep the ball in play') +
+      item('avatar', 'Your character', 'Outfit, hair, accessories & name') +
+      item('quick', 'Quick play', 'Instant activities and daily challenges') +
       item('runs', 'Street challenges', 'Tag, derby, stealth & highway', '07', 'spotlight') +
       item('places', 'Find a venue', 'Get directions or walk straight in', '15') +
       item('badges', 'Driver profile', 'Achievements & recent payouts') +
@@ -107,6 +111,7 @@
   function games() {
     return (
       '<div class=tiles>' +
+      item('rally', 'Pulse rally', 'Keep the ball in play') +
       gameList.map(card).join('') +
       arcade() +
       roulette() +
@@ -130,7 +135,12 @@
         item('radio', 'DJ booth', 'Play your music') +
         item('game~dart', 'Darts', 'Aim for the bull') +
         item('meet', 'Meet the crew', 'Vote on a local build'),
-      casino: () => roulette() + card(gameList[0]) + card(gameList[1]),
+      casino: () =>
+        item('wheel', 'Roulette', 'European wheel') +
+        item('dice', 'High / Low', 'Roll two dice') +
+        roulette() +
+        card(gameList[0]) +
+        card(gameList[1]),
       arcade: () => arcade() + gameList.slice(4, 7).map(card).join(''),
       courts: () =>
         card(gameList[2]) +
@@ -173,13 +183,15 @@
       cash() +
       '<div class=tiles>' +
       items[id]() +
-      '</div><small>W / S walk　 A / D turn　 Esc exit</small></div>'
+      '</div><button hidden class=primary id=floorPrompt></button><small>W / S walk　 A / D turn　 Esc exit</small></div>'
     );
   }
   function property(id, price) {
     if (!now().homes.includes(id))
       return item('house~' + id, 'Buy ' + chosen.name, 'Own this home and its garage', money(price));
     return (
+      item('decor', 'Redecorate', 'Lighting, furniture & artwork') +
+      item('avatar', 'Wardrobe', 'Change outfit') +
       item('garage', 'Private garage', profile.owned.length + ' cars') +
       item('spawn', 'Make home', 'Start free roam outside ' + chosen.name) +
       item('nap', 'Rest until dawn', 'Repair & recharge')
@@ -200,7 +212,8 @@
       '</div><div class="tabs">' +
       choices.map((s, i) => btn('n-' + s, names[i], active === i ? 'selected' : '')).join('') +
       '</div><div id=sheet><div class=row><h2>' +
-      titles[active] +
+      ({ avatar: 'Your character', quick: 'Quick play', decor: 'Your home', phone: 'Luma Link' }[page] ||
+        titles[active]) +
       '</h2><small class=cyan>' +
       (ext.sandbox ? 'SANDBOX' : 'CITY GUIDE') +
       '</small></div>' +
@@ -237,6 +250,7 @@
   }
   function leaveRoom() {
     if (!room) return;
+    ext.clearRoom?.();
     if (room.preview) removeCar(room.preview);
     scene.remove(room.group);
     townies.splice(room.start, room.n);
@@ -297,7 +311,7 @@
   };
   let focusButton;
   ext.overlay = (g, hit) => {
-    const dialog = document.querySelector('#tableGame,#casino,.xpanel:not([hidden])');
+    const dialog = document.querySelector('#rally,#tableGame,#casino,.xpanel:not([hidden])');
     if (!dialog) return false;
     if (!g) return true;
     const buttons = [...dialog.querySelectorAll('button:not(:disabled)')];
@@ -347,6 +361,7 @@
       profile.cash = 999999999;
       for (let c of Object.values(profile.garage)) c.levels.fill(3);
     } else {
+      for (const key of Object.keys(profile)) delete profile[key];
       Object.assign(profile, JSON.parse(backProfile));
       ext.sandbox = false;
       backProfile = null;
@@ -510,6 +525,7 @@
   ext.updateNight = (dt) => {
     if (state === 'night' && room && page === 'inside') {
       let f = room;
+      f.before = [f.x, f.z];
       worldTime += dt;
       car.visible = false;
       driver.visible = false;
@@ -519,12 +535,14 @@
         f.x = clamp(f.x + sin(f.yaw) * speed, -7.6, 7.6);
         f.z = clamp(f.z - cos(f.yaw) * speed, -4.3, 7.8);
       }
+      ext.roomFrame?.(f, dt);
       const entry = profile.cinema ? clamp((0.88 + openAt - clock) / 0.88, 0, 1) : 0;
       cam.clearViewOffset();
       cam.fov = 69;
       cam.updateProjectionMatrix();
       cam.position.set(2410 + f.x, 1.72 + entry * 0.5, f.z + entry * 1.4);
       lookPoint.set(2410 + f.x + sin(f.yaw) * 7, 1.64, f.z - cos(f.yaw) * 7);
+      ext.roomView?.(f);
       headlight.visible = false;
       cam.lookAt(lookPoint);
       animateCity(dt);
@@ -591,7 +609,9 @@
       if (i % 2 === 0) native(2410 + x, -4.7, 'sit', 0);
       if (id === 'ramen') b(x, 1.36, -5.88, 0.4, 0.19, 0.4, 0xffdfac);
     }
-    if (id === 'casino' || id === 'arcade') {
+    if (id === 'casino') {
+      /* custom floor */
+    } else if (id === 'arcade') {
       for (let i = 0; i < 6; i++) {
         let x = -7.95 + i * 2.25;
         b(x, 1.32, -2.67, 1.88, 2.64, 1.29, 0x282757);
@@ -654,6 +674,7 @@
         native(2410 + x, 1.67, 'chat', i ? PI / 2 : -PI / 2);
       }
     } else for (let i = 0; i < 8; i++) native(2403 + pr(12), -2 + pr(6), 'chat', pr(TAU));
+    ext.furnish?.(room, s, b, board);
     room.n = townies.length - room.start;
   }
   ext.homePosition = () => siteBy(now().spawn);

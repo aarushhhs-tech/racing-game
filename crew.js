@@ -14,6 +14,8 @@
     outgoing = 0;
   const connected = () => wire?.readyState === 'open';
   const course = () => events[0];
+  const choices = [0, 1, 13, 14];
+  let track = 0;
   function challengeCard() {
     const time = profile.results[0],
       code = time ? 'LUMA-' + Math.round(time * 1000) : '';
@@ -85,8 +87,10 @@
         ? '<div class=tiles>' +
           tile('cruise', 'Cruise', 'Return to Port Luma') +
           (ask
-            ? tile('accept', 'Accept challenge', 'Prism Grand Prix')
-            : tile('challenge', 'Challenge friend', 'Compare race times over two laps')) +
+            ? tile('accept', 'Accept challenge', events[track].name)
+            : outgoing
+              ? tile('cancelInvite', 'Cancel invite', events[track].name)
+              : choices.map((i) => tile('challenge~' + i, 'Challenge friend', events[i].name)).join('')) +
           tile('disconnect', 'Disconnect', 'End this session') +
           '</div><p>Look for the purple car and map marker. Each browser runs its own traffic. Your friend is a non-contact rival.</p>'
         : '<div class=net>' +
@@ -103,11 +107,19 @@
     );
   };
   function start() {
-    if (ext.activeJob() || race || police.heat || explosion || state !== 'night' || ext.overlay())
+    if (
+      !$('connectionNote') ||
+      ext.activeJob() ||
+      race ||
+      police.heat ||
+      explosion ||
+      state !== 'night' ||
+      ext.overlay()
+    )
       return false;
     ask = outgoing = 0;
     ext.goCity();
-    beginRace(course());
+    beginRace(events[track]);
     match = { race };
     toast('Crew challenge • Lowest race time wins');
     return true;
@@ -145,13 +157,21 @@
         lamp(follower, 0, 2.05, 0, 0xc128fe, 2);
       }
     }
-    if (k === 'challenge' && !match) {
+    if (k === 'challenge' && !match && choices.includes(x ?? 0)) {
+      if (outgoing) {
+        outgoing = 0;
+        send(['stop']);
+        notify('Both drivers invited. Pick one host and retry.');
+        rerender();
+        return;
+      }
+      track = x ?? 0;
       ask = 1;
-      notify('Your friend invited you to the Prism Grand Prix.');
+      notify('Your friend invited you to ' + events[track].name);
       toast('Crew invite • T → Friends', 5);
       rerender();
     }
-    if (k === 'ready' && outgoing) {
+    if (k === 'ready' && outgoing && (x ?? 0) === track) {
       if (start()) send(['start']);
       else send(['stop']);
     }
@@ -270,14 +290,23 @@
       case 'cruise':
         ext.goCity();
         break;
+      case 'cancelInvite':
+        outgoing = 0;
+        send(['stop']);
+        notify('Cancelled');
+        rerender();
+        break;
       case 'challenge':
+        if (match || outgoing || !choices.includes(+v)) return true;
+        track = +v;
         outgoing = 1;
-        send(['challenge']);
+        send(['challenge', track]);
+        rerender();
         notify('Waiting for your friend. Keep this panel open.');
         break;
       case 'accept':
         ask = 2;
-        send(['ready']);
+        send(['ready', track]);
         notify('Joining the starting grid…');
         break;
       default:
@@ -295,7 +324,7 @@
         ' • Target ' +
         timer(r.targetTime);
     }
-    if (match && !match.local) {
+    if (match && match.race === r && !match.local) {
       match.local = r.t;
       send(['finish', r.t]);
       result();

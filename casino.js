@@ -65,12 +65,26 @@
   };
   const settle = (multiple, text) => {
     const won = round(bet * multiple);
+    (profile.rounds ??= []).unshift([tab, won - bet]);
+    profile.rounds.length = min(5, profile.rounds.length);
+    ext.credit?.('play');
     profile.cash += won;
     save();
     wallet();
     say(text + (won ? ' • paid ' + money(won) : ' • no payout'));
     busy = false;
+    historyLine();
+    tone(won > bet ? 825 : 225, 0.19);
   };
+  function historyLine() {
+    const line = q('#recent16');
+    if (line)
+      line.textContent =
+        'RECENT   ' +
+        ((profile.rounds || [])
+          .map(([t, n]) => t + ' ' + (n >= 0 ? '+' : '−') + money(abs(n)))
+          .join('   /   ') || 'No rounds yet');
+  }
 
   // Each racer's chance sets its odds. The house keeps about 8%.
   function newField() {
@@ -143,24 +157,48 @@
       );
     }, 1300);
   }
+  const order = [
+    0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9,
+    22, 18, 29, 7, 28, 12, 35, 3, 26,
+  ];
   function roulette(color) {
     if (!stake()) return;
-    const reds = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
-    const name = (n) => (!n ? 'green' : reds.includes(n) ? 'red' : 'black');
-    const random = () => floor(Math.random() * 37);
-    const spin = setInterval(() => {
-      const n = random();
-      q('#reels').textContent = n + ' ' + name(n);
-    }, 90);
-    setTimeout(() => {
-      clearInterval(spin);
-      const n = random(),
-        hit = name(n) === color;
-      q('#reels').textContent = n + ' ' + name(n);
-      settle(hit ? (color === 'green' ? 36 : 2) : 0, hit ? 'You hit ' + color : 'Missed');
-    }, 1800);
+    const i = floor(Math.random() * 37),
+      n = order[i],
+      name = i === 0 ? 'green' : i % 2 ? 'red' : 'black';
+    const disk = q('.wheel16'),
+      turn = 1800 - (i * 360) / 37;
+    disk.style.transition = 'none';
+    disk.style.transform = 'rotate(0deg)';
+    void disk.offsetWidth;
+    disk.style.transition = profile.cinema ? 'transform 2.4s cubic-bezier(.14,.68,.12,1)' : 'none';
+    disk.style.transform = 'rotate(' + turn + 'deg)';
+    say('Ball in motion…');
+    setTimeout(
+      () => {
+        q('.hit16').textContent = n;
+        settle(name === color ? (i === 0 ? 36 : 2) : 0, n + ' ' + name);
+      },
+      profile.cinema ? 2430 : 100,
+    );
   }
-
+  function dice(side) {
+    if (!stake()) return;
+    const x = 1 + floor(Math.random() * 6),
+      y = 1 + floor(Math.random() * 6),
+      sum = x + y;
+    const win = side === 'seven' ? sum === 7 : side === 'low' ? sum < 7 : sum > 7;
+    const view = q('#reels');
+    view.classList.add('rolling');
+    setTimeout(
+      () => {
+        view.classList.remove('rolling');
+        view.textContent = String.fromCodePoint(9855 + x, 9855 + y);
+        settle(win ? (sum === 7 ? 5 : 2) : 0, 'Rolled ' + sum);
+      },
+      profile.cinema ? 570 : 80,
+    );
+  }
   function show(next, message = '') {
     tab = next;
     const btn = (act, label) => `<button data-act="${act}">${label}</button>`;
@@ -173,18 +211,38 @@
         '<div id=reels>🏁🏁🏁</div>' +
         btn('spin', 'Spin') +
         '<p>Three match pays ×15, a pair returns ×0.7.</p>',
+      dice:
+        '<div id=reels>⚄⚁</div><p>Two dice • Pick the total</p><div class=bar>' +
+        btn('low', 'Under 7 ×2') +
+        btn('seven', 'Exactly 7 ×5') +
+        btn('high', 'Over 7 ×2') +
+        '</div>',
       roulette:
-        '<div id=reels>0 green</div><div class=bar>' +
+        '<div class="ring16"><div class="wheel16">' +
+        order
+          .map(
+            (n, i) =>
+              '<i style="transform:rotate(' +
+              (i * 360) / 37 +
+              'deg);background:' +
+              (i === 0 ? '#108061' : i % 2 ? '#c73758' : '#131526') +
+              '">' +
+              n +
+              '</i>',
+          )
+          .join('') +
+        '</div><b class=hit16>0</b></div><div class=bar>' +
         btn('red', 'Red ×2') +
         btn('black', 'Black ×2') +
         btn('green', 'Green ×36') +
         '</div>',
     }[next];
     q('div').innerHTML =
-      `<h2>Lucky Gate</h2><p>Cash <b id=cash></b></p><div class=bar>${btn('races', 'Race betting')}${btn('slots', 'Slots')}${btn('poker', 'Poker')}${btn('blackjack', 'Blackjack')}${btn('roulette', 'Roulette')}</div>${body}` +
+      `<small>PORT LUMA　 ◆　 GAME CASH ONLY</small><h2>Lucky Gate</h2><p>Balance <b id=cash></b></p><div class=bar>${btn('races', 'Race betting')}${btn('slots', 'Slots')}${btn('dice', 'Dice')}${btn('poker', 'Poker')}${btn('blackjack', 'Blackjack')}${btn('roulette', 'Roulette')}</div>${body}` +
       `<div class=bar>Bet ${[100, 500, 2500].map((n) => btn('bet' + n, (n === bet ? '✓ ' : '') + money(n))).join('')}</div>` +
-      `<p id=msg aria-live=polite></p><div class=bar>${profile.cash < 100 ? btn('gift', 'Claim $500 house gift') : ''}${btn('exit', 'Leave')}</div>`;
+      `<small id=recent16></small><p id=msg aria-live=polite></p><div class=bar>${profile.cash < 100 ? btn('gift', 'Claim $500 house gift') : ''}${btn('exit', 'Leave')}</div>`;
     wallet();
+    historyLine();
     say(message);
     if (next === 'races') drawRace([0, 0, 0, 0, 0]);
   }
@@ -194,13 +252,15 @@
     room = null;
     ext.wallet?.();
   }
-  open.onclick = () => {
+  open.onclick = () => ext.table('races');
+  ext.table = (initial) => {
+    if (room) return;
     room = document.createElement('section');
     room.id = 'casino';
     room.innerHTML = '<div role="dialog" aria-label="Casino"></div>';
     document.body.append(room);
     newField();
-    show('races');
+    show(initial);
     room.onclick = (e) => {
       const act = e.target.dataset.act;
       if (!act) return;
@@ -214,6 +274,7 @@
       if (act === 'exit') return close();
       if (busy) return say('Wait for this round to finish');
       if (act.startsWith('car')) race(+act.slice(3));
+      else if (['low', 'high', 'seven'].includes(act)) dice(act);
       else if (act === 'spin') slots();
       else if (['red', 'black', 'green'].includes(act)) roulette(act);
       else if (act.startsWith('bet')) {

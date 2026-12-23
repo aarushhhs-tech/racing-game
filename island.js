@@ -1,7 +1,5 @@
-// Unlocked garage, walk-in casino, knockable crowds and crates.
+// Walk-in casino, crowds and breakable crates.
 (() => {
-  profile.owned = roster.map((_, i) => i);
-  save();
   const basic = (c) => new T.MeshBasicMaterial({ color: c });
   const skin = [0xf2c49b, 0xc98a5e, 0x8d5a3b].map(basic),
     shirts = neon.map(basic),
@@ -27,7 +25,15 @@
       g.position.set(x, y, z);
       scene.add(g);
       const walk = new T.Vector3(-Math.sin(s.heading), 0, Math.cos(s.heading));
-      things.push({ g, home: g.position.clone(), v: new T.Vector3(), down: 0, person, walk, phase: rng() * 6 });
+      things.push({
+        g,
+        home: g.position.clone(),
+        v: new T.Vector3(),
+        down: 0,
+        person,
+        walk,
+        phase: rng() * 6,
+      });
     });
 
   // The Lucky Gate: a gold arch you pull up to. Stop under it to go in.
@@ -36,10 +42,24 @@
     gold = basic(0xffd24a);
   for (let dz of [-15.5, 15.5]) mesh(arch, cubeGeo, gold, 0, 5, dz).scale.set(1, 10, 1);
   mesh(arch, cubeGeo, gold, 0, 10.5, 0).scale.set(1.4, 1.6, 32);
-  const beam = mesh(arch, cubeGeo, new T.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.18, depthWrite: false }), 0, 70, 0);
+  const beam = mesh(
+    arch,
+    cubeGeo,
+    new T.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.18, depthWrite: false }),
+    0,
+    70,
+    0,
+  );
   beam.scale.set(1, 110, 1);
   for (let s of [-1, 1]) {
-    const sign = mesh(arch, planeGeo, painted('LUCKY GATE CASINO', 512, 96, '#1a0c2e', '#ffd95c'), s * 0.75, 10.5, 0);
+    const sign = mesh(
+      arch,
+      planeGeo,
+      painted('LUCKY GATE CASINO', 512, 96, '#1a0c2e', '#ffd95c'),
+      s * 0.75,
+      10.5,
+      0,
+    );
     sign.rotation.y = (s * Math.PI) / 2;
     sign.scale.set(18, 1.5, 1);
   }
@@ -47,7 +67,6 @@
   arch.rotation.y = Math.PI / 2;
   scene.add(arch);
   document.head.insertAdjacentHTML('beforeend', '<style>#casinoBtn{display:none}</style>');
-  let inside = false;
 
   const tick = ext.tick;
   ext.tick = (dt) => {
@@ -55,13 +74,6 @@
     if (state !== 'drive') return;
     const p = driverPos(),
       speed = Math.abs(p.v);
-    const d = dist(p, door);
-    if (!race && !inside && d < 10 && speed < 4) {
-      inside = true;
-      player.v = 0;
-      keys = {};
-      $('casinoBtn').click();
-    } else if (d > 20) inside = false;
     for (let o of things) {
       const g = o.g;
       g.visible = !race && Math.abs(g.position.x - p.x) + Math.abs(g.position.z - p.z) < 320;
@@ -89,7 +101,11 @@
       if (g.visible && !foot && speed > 4 && dist(p, g.position) < 2.4 && Math.abs(p.y - g.position.y) < 3) {
         o.down = 4;
         const dir = Math.sign(player.v);
-        o.v.set(Math.sin(player.yaw) * speed * 0.8 * dir, 4 + speed * 0.2, -Math.cos(player.yaw) * speed * 0.8 * dir);
+        o.v.set(
+          Math.sin(player.yaw) * speed * 0.8 * dir,
+          4 + speed * 0.2,
+          -Math.cos(player.yaw) * speed * 0.8 * dir,
+        );
         player.v *= o.person ? 0.94 : 0.88;
         ext.rumble?.(0.35, 120);
         if (o.person) toast('Watch out!', 1);

@@ -443,6 +443,33 @@ function vehicle(c, detail = true) {
     for (let o of [...obj.children]) if (!wheels.includes(o) && o.material?.map !== softDot) chassis.add(o);
     obj.add(chassis);
     const kit = c.tune || {};
+    if (kit.aero) {
+      const lip = kit.aero === 2 ? 0xff5344 : 0x717788;
+      breakables.push(box(chassis, 0, 0.15, f, wide * 2 + 0.25, 0.069, 0.4, trim));
+      box(chassis, 0, 0.153, f - 0.2, wide * 2 + 0.25, 0.023, 0.022, lip);
+      for (let side of [-1, 1]) {
+        box(chassis, side * (wide + 0.086), 0.229, f, 0.052, 0.19, 0.38, trim);
+        box(chassis, side * 1.008, 0.16, 0, 0.083, 0.049, rz - fz - tireRadius * 2, lip);
+        for (let i of [0, 1])
+          box(chassis, side * (0.22 + i * 0.21), 0.173, r - 0.08, 0.049, 0.204, 0.45, trim).rotation.x =
+            -0.21;
+        box(chassis, side * 0.72, 0.199, r + 0.023, 0.35, 0.034, 0.06, lip);
+      }
+    }
+    if (kit.stripe)
+      for (let i = 0; i < lines.length - 1; i++) {
+        let [z1, , , y1] = lines[i],
+          [z2, , , y2] = lines[i + 1];
+        if (z2 <= a + 0.12 || z1 >= d - 0.12)
+          for (let side of [-1, 1])
+            beam(
+              chassis,
+              [side * 0.1, y1 + 0.043, z1],
+              [side * 0.1, y2 + 0.043, z2],
+              0.11,
+              [0, 0xf8f7ef, 0x101526, 0xfe4932][kit.stripe],
+            );
+      }
     if (kit.wide)
       for (let side of [-1, 1])
         for (let z of [fz, rz]) {

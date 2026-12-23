@@ -1,0 +1,214 @@
+.wardrobe {
+  display: grid;
+  grid-template-columns: minmax(120px, 35%) 1fr;
+  align-items: center;
+  gap: 18px;
+}
+.wardrobe > div:first-child {
+  text-align: center;
+  border: 1px solid #98e4ff40;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #161e38;
+  padding-bottom: 12px;
+}
+#mirror16 {
+  display: block;
+  width: 100%;
+  max-width: 256px;
+  margin: auto;
+  transform: scaleY(-1);
+}
+#rally {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: #070c21eb;
+  display: grid;
+  place-items: center;
+}
+#rally section {
+  width: min(94vw, 710px);
+  padding: 20px;
+  background: #151d38;
+  border: 1px solid #64dce4;
+  border-radius: 20px;
+  max-height: 95vh;
+  overflow: auto;
+}
+#rally canvas {
+  touch-action: none;
+  width: 100%;
+  display: block;
+  border: 2px solid #354778;
+  border-radius: 13px;
+}
+#casino > div[role='dialog'] {
+  width: min(94vw, 680px);
+  background: radial-gradient(ellipse at 50% 12%, #174843, #092629 65%, #07181f);
+  border: 1px solid #f2c672;
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 5px #09212b,
+    0 0 0 6px #ffdc8761,
+    0 28px 80px #0009;
+}
+#casino h2 {
+  font: italic bold 38px Georgia;
+  color: #ffe0a1;
+  letter-spacing: -1px;
+  margin: 0.1em 0;
+}
+#casino small {
+  color: #d9c69b;
+  font: 600 11px monospace;
+}
+#casino button {
+  border-color: #cfb77e60;
+  background: #0b2529;
+  color: #ffe9b9;
+  border-radius: 22px;
+  padding: 9px 15px;
+}
+#casino button:hover,
+#casino button.focus {
+  color: #101a21;
+  background: #ffdb89;
+}
+#casino #reels {
+  padding: 12px;
+  border: 2px solid #dcbd83;
+  background: #06161c;
+  border-radius: 14px;
+  margin: 12px auto;
+  width: fit-content;
+  color: #ffca79;
+}
+.ring16 {
+  position: relative;
+  width: 212px;
+  height: 212px;
+  margin: 19px auto;
+  border-radius: 100%;
+  border: 5px solid #dfb56a;
+  background: radial-gradient(#142029 28%, #a56632 30%, #45221c 34%, #8c4c32 44%, #080b19 46%);
+  box-shadow: 0 8px 22px #0008;
+}
+.wheel16 {
+  position: absolute;
+  inset: 0;
+}
+.wheel16 i {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 46px;
+  transform-origin: 8px 101px;
+  font: 700 10px/24px monospace;
+  clip-path: polygon(0 0, 100% 0, 77% 100%, 23% 100%);
+}
+.ring16:before {
+  content: '▼';
+  position: absolute;
+  top: -24px;
+  color: #fff6bc;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 24px;
+  z-index: 2;
+}
+.hit16 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffe198;
+  font-size: 27px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rolling {
+    animation: bounce16 0.18s infinite alternate;
+  }
+  .playing {
+    animation: deal16 0.22s ease-out backwards;
+  }
+  .playing:nth-child(2n) {
+    animation-delay: 0.05s;
+  }
+  @keyframes bounce16 {
+    to {
+      transform: translateY(-8px) rotate(8deg);
+    }
+  }
+  @keyframes deal16 {
+    from {
+      transform: translateY(-24px) rotate(-8deg);
+      opacity: 0.2;
+    }
+  }
+}
+#menu.night .door {
+  width: min(335px, 34vw);
+  right: 2%;
+  max-height: 89vh;
+  gap: 9px;
+  padding: 15px;
+}
+.door .tile {
+  min-height: 46px;
+  padding: 8px 12px;
+}
+.door .tile small {
+  margin-top: 2px;
+}
+#floorPrompt:not([hidden]) {
+  position: fixed;
+  bottom: 7%;
+  left: 31%;
+  transform: translateX(-50%);
+}
+@media (max-width: 740px) {
+  .wardrobe {
+    grid-template-columns: 1fr;
+  }
+  #mirror16 {
+    width: 120px;
+  }
+  #menu.night .door {
+    width: 96%;
+    max-height: 42vh;
+    bottom: 2%;
+  }
+  #floorPrompt:not([hidden]) {
+    left: 50%;
+    bottom: 47%;
+  }
+}
+@media (max-height: 735px) {
+  #menu.home .hero .brand {
+    font-size: min(10vh, 8vw);
+  }
+  #menu.home .hero .nav button {
+    min-height: 0;
+    padding-block: 7px;
+  }
+  #menu.home .hero .subtitle {
+    margin: 1vh 0;
+  }
+}
+.callhead {
+  padding: 18px;
+  border-radius: 12px;
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(125deg, #193863, #443263);
+  margin: 0 0 14px;
+  color: #deff8f;
+}
+.callhead span {
+  color: #fff;
+}
+#menu.night #sheet h3 {
+  margin: 19px 0 6px;
+}

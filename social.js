@@ -3,7 +3,15 @@
 (() => {
   const geo = new T.CylinderGeometry(0.46, 0.5, 1, 7);
   const body = new T.InstancedMesh(geo, lit, 3900);
-  scene.add(body);
+  const canopies = new T.InstancedMesh(new T.CylinderGeometry(0.08, 0.69, 0.245, 10), lit, 200);
+  canopies.frustumCulled = false;
+  canopies.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const fabric = [0xff3856, 0x203458, 0x1cbbdf, 0xffbf37, 0x965fc7];
+  scene.add(body, canopies);
+  let hornUntil = 0;
+  ext.honk = () => {
+    hornUntil = worldTime + 1.65;
+  };
   body.frustumCulled = false;
   body.instanceMatrix.setUsage(T.DynamicDrawUsage);
   const up = new V(0, 1, 0),
@@ -26,7 +34,7 @@
     let k = floor(a.phase * 147),
       scl = 0.88 + (k % 17) * 0.014,
       t = worldTime * (0.93 + (k % 7) * 0.024) + a.phase * 9;
-    if (!a.down && role === 'fan' && d < 23 && abs(player.v) < 2) role = 'phone';
+    if (!a.wave && !a.down && role === 'fan' && d < 23 && abs(player.v) < 2) role = 'phone';
     let walk = role === 'walk' || role === 'flee',
       sit = role === 'sit' || role === 'eat',
       dance = role === 'dance' || role === 'fan',
@@ -81,6 +89,19 @@
       if (k % 3 === 0) piece(0, hips + 0.112, 0.22, sway, hips + 0.507, 0.221 - lean, 0.35, 0x222637, 0.173);
       piece(sway - 0.1, hips + 0.715, -lean - 0.15, sway + 0.1, hips + 0.715, -lean - 0.15, 0.045, 0x1a1522);
     }
+    const covered =
+      (profile.weather === 2 || (profile.weather === 1 && k % 2)) &&
+      !a.down &&
+      !a.role &&
+      (role === 'walk' || role === 'chat') &&
+      k % 4 !== 0 &&
+      canopies.count < 200;
+    if (covered) {
+      piece(0.205, hips + 0.21, -0.235, 0.205, hips + 1.31, -0.235, 0.026, 0xc2cbe3);
+      m.makeTranslation(0.115, hips + 1.205, -0.16).premultiply(base);
+      canopies.setMatrixAt(canopies.count, m);
+      canopies.setColorAt(canopies.count++, tempColor.set(fabric[k % 5]));
+    }
     for (let s of [-1, 1]) {
       let dx = s * 0.108,
         a = step * s,
@@ -122,6 +143,18 @@
         hz = -0.27;
         hy += 0.38;
       }
+      if (covered && s === 1) {
+        hx = 0.205;
+        hy = hips + 0.37;
+        hz = -0.235;
+      }
+      if (role === 'wave' && s === 1) {
+        ex = 0.36;
+        ey = hips + 0.62;
+        hx = 0.38 + beat * 0.16;
+        hy = hips + 0.95;
+        hz = -0.12;
+      }
       piece(sway + s * 0.174, hips + 0.45, -lean, ex, ey, ez, 0.148, top);
       piece(ex, ey, ez, hx, hy, hz, 0.112, k % 2 ? skinTone : top);
       if (near) piece(hx, hy - 0.044, hz, hx, hy + 0.056, hz, 0.103, skinTone);
@@ -140,69 +173,85 @@
       );
   }
   ext.people = (dt, view) => {
-    body.count = 0;
-    for (let a of citizens.concat(townies)) {
-      let { x, z, k, axis } = a;
-      const d = dist(a, view);
-      if (d > (profile.quality ? 90 : 59) || abs(view.y - (a.base || 0)) > 63) continue;
-      let yaw = a.yaw || 0,
-        role = a.role;
-      if (!role) {
-        let side = k % 4 < 2 ? 1 : -1,
-          lng,
-          sign;
-        if (k < 8) {
-          let progress = clamp((lightPhase(a.i, a.j) - 32 - (k % 3) * 0.3) / 10.6, 0, 1);
-          sign = (floor((worldTime + 5 * a.i + 7 * a.j + 220) / 44) + k) % 2 ? 1 : -1;
-          lng = sign * mix(-11.9, 11.9, progress);
-          role = progress > 0 && progress < 1 ? 'walk' : k % 3 ? 'chat' : 'phone';
-        } else {
-          let u = (worldTime * (1.17 + 0.106 * (k % 6)) + a.phase * 17) % 108;
-          sign = side * (u > 54 ? 1 : -1);
-          lng = side * (17 + abs(u - 54));
-          role = abs(u - 54) < 3 ? 'phone' : 'walk';
+    body.count = canopies.count = 0;
+    for (const collection of [citizens, townies])
+      for (let a of collection) {
+        let { x, z, k, axis } = a;
+        const d = dist(a, view);
+        if (d > (profile.quality ? 90 : 59) || abs(view.y - (a.base || 0)) > 63) continue;
+        let yaw = a.yaw || 0,
+          role = a.role;
+        if (!role) {
+          let side = k % 4 < 2 ? 1 : -1,
+            lng,
+            sign;
+          if (k < 8) {
+            let progress = clamp((lightPhase(a.i, a.j) - 32 - (k % 3) * 0.3) / 10.6, 0, 1);
+            sign = (floor((worldTime + 5 * a.i + 7 * a.j + 220) / 44) + k) % 2 ? 1 : -1;
+            lng = sign * mix(-11.9, 11.9, progress);
+            role = progress > 0 && progress < 1 ? 'walk' : k % 3 ? 'chat' : 'phone';
+          } else {
+            let u = (worldTime * (1.17 + 0.106 * (k % 6)) + a.phase * 17) % 108;
+            sign = side * (u > 54 ? 1 : -1);
+            lng = side * (17 + abs(u - 54));
+            role = abs(u - 54) < 3 ? 'phone' : 'walk';
+          }
+          x += axis ? lng : side * (11.3 + (k % 3) * 0.56);
+          z += axis ? side * (11.3 + (k % 3) * 0.56) : lng;
+          yaw = axis ? (sign * PI) / 2 : sign > 0 ? PI : 0;
         }
-        x += axis ? lng : side * (11.3 + (k % 3) * 0.56);
-        z += axis ? side * (11.3 + (k % 3) * 0.56) : lng;
-        yaw = axis ? (sign * PI) / 2 : sign > 0 ? PI : 0;
-      }
-      let dx = x - player.x,
-        dz = z - player.z,
-        across = dx * cos(player.yaw) + dz * sin(player.yaw),
-        ahead = dx * sin(player.yaw) - dz * cos(player.yaw);
-      if (a.fan || role === 'phone') yaw = angleTo({ x, z }, player);
-      if (a.down && worldTime - a.down.at > 4.5) a.down = null;
-      let danger =
-        !foot &&
-        abs(player.y) < 2 &&
-        player.v > 5 &&
-        ahead > 0 &&
-        ahead < min(33, player.v * 0.86 + 5) &&
-        abs(across) < 3.3;
-      if (danger && !a.down) {
-        a.dodge = worldTime + 1.4;
-        a.escape = player.yaw + ((across > 0 ? 1 : -1) * PI) / 2;
-      }
-      if (a.dodge) {
-        let evac = clamp((a.dodge - worldTime) * 2, 0, 1);
-        a.steps = approach(a.steps || 0, evac * 3, 9, dt);
-        x += sin(a.escape) * a.steps;
-        z -= cos(a.escape) * a.steps;
-        if (evac) {
-          role = 'flee';
-          yaw = a.escape;
+        let dx = x - player.x,
+          dz = z - player.z,
+          across = dx * cos(player.yaw) + dz * sin(player.yaw),
+          ahead = dx * sin(player.yaw) - dz * cos(player.yaw);
+        if (a.fan || role === 'phone') yaw = angleTo({ x, z }, player);
+        if (
+          worldTime < hornUntil &&
+          !a.down &&
+          !foot &&
+          abs(player.y) < 2 &&
+          dx * dx + dz * dz < 420 &&
+          (role === 'chat' || role === 'phone' || role === 'fan')
+        ) {
+          yaw = angleTo({ x, z }, player);
+          role = 'wave';
         }
+        if (a.down && worldTime - a.down.at > 4.5) a.down = null;
+        let danger =
+          !foot &&
+          abs(player.y) < 2 &&
+          player.v > 5 &&
+          ahead > 0 &&
+          ahead < min(33, player.v * 0.86 + 5) &&
+          abs(across) < 3.3;
+        if (danger && !a.down) {
+          a.dodge = worldTime + 1.4;
+          a.escape = player.yaw + ((across > 0 ? 1 : -1) * PI) / 2;
+        }
+        if (a.dodge) {
+          let evac = clamp((a.dodge - worldTime) * 2, 0, 1);
+          a.steps = approach(a.steps || 0, evac * 3, 9, dt);
+          x += sin(a.escape) * a.steps;
+          z -= cos(a.escape) * a.steps;
+          if (evac) {
+            role = 'flee';
+            yaw = a.escape;
+          }
+        }
+        let speed = !a.down && !race && carHit(x, z);
+        if (speed) {
+          a.down = { at: worldTime, vx: sin(player.yaw) * player.v, vz: -cos(player.yaw) * player.v };
+          player.v *= 0.8;
+          chain.points = 0;
+          noise(0.14, 0.18);
+          awardFX('Pedestrian hit');
+          addHeat(1);
+        }
+        if (hypot(x - view.x, z - view.z) > 1.4) draw(a, x, z, 0, yaw, role, d);
       }
-      let speed = !a.down && !race && carHit(x, z);
-      if (speed) {
-        a.down = { at: worldTime, vx: sin(player.yaw) * player.v, vz: -cos(player.yaw) * player.v };
-        player.v *= 0.8;
-        chain.points = 0;
-        noise(0.14, 0.18);
-        awardFX('Pedestrian hit');
-        addHeat(1);
-      }
-      if (hypot(x - view.x, z - view.z) > 1.4) draw(a, x, z, 0, yaw, role, d);
+    if (canopies.count) {
+      canopies.instanceMatrix.needsUpdate = true;
+      canopies.instanceColor.needsUpdate = true;
     }
     body.instanceMatrix.needsUpdate = true;
     if (body.instanceColor) body.instanceColor.needsUpdate = true;

@@ -312,6 +312,7 @@ function resetPolice() {
   Object.assign(police, { heat: 0, escape: 0, busted: 0, pressure: 0, trail: [], alert: 0 });
 }
 function addHeat(n) {
+  if (ext.relaxed?.()) return;
   if (race || ext.activeJob?.() || foot || explosion || police.alert > 0) return;
   police.alert = 3.5;
   police.heat = min(5, police.heat + n);
@@ -602,12 +603,10 @@ function animateCity(dt) {
     for (let o of c.car.children)
       if (o.name === 'blue' || o.name === 'red') o.visible = (o.name === 'blue') === sin(worldTime * 18) > 0;
   }
-  if (foot) {
+  if (foot && !ext.inside) {
     driver.position.set(foot.x, foot.y + 0.02, foot.z);
     driver.rotation.y = -foot.yaw;
-    for (let i = 4; i < 8; i++)
-      driver.children[i].rotation.x =
-        sin(worldTime * 9) * clamp(foot.v, -1, 1) * ([4, 7].includes(i) ? 0.38 : -0.38);
+    ext.stride?.(foot);
   }
   racingLine();
   setGPSMarker();
