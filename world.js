@@ -89,6 +89,7 @@ function surface(p) {
   return best;
 }
 function roadStrip(points, width, id, lines = true) {
+  if (width > 7) width *= width > 14 ? 1.15 : 1.3;
   let pos = [],
     ix = [];
   for (let i = 0; i < points.length; i++) {
@@ -228,10 +229,13 @@ function lampPost(x, z, y = 0, hue = 0xb1dcff, height = 7) {
   batch(x, y + height / 2, z, 0.11, height, 0.11, 0x384267);
   batch(x, y + height, z, 0.71, 0.18, 0.51, hue);
   batch(x, y + height * 0.52, z, 0.14, 1.45, 0.14, hue);
+  let tint = neon[abs(floor(x * 0.13 + z * 0.07)) % neon.length];
+  batch(x + 0.42, y + height * 0.72, z, 0.68, 2.1, 0.06, tint);
+  batch(x, y + 0.16, z, 1.5, 0.05, 1.5, tint);
 }
 function building(x, z, w, l, h, id) {
   let warm = id === 1 || id === 2,
-    accent = warm ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
+    accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
   batch(x, 0.08, z, w + 3.8, 0.27, l + 3.8, 0x272439);
   batch(x, h / 2 + 1, z, w, h, l, 0xffffff, 0, warm ? warmFacades : coldFacades);
   batch(x, 2.75, z, w + 0.45, 5.5, l + 0.45, 0x0c1027);
@@ -333,7 +337,7 @@ function downtown() {
       if (i < 3)
         roadStrip([point(x, z), point(x + 140, z)], i === -3 ? 7.4 : 10.8, i === 2 ? 2 : i === -3 ? 1 : 0);
       if (i === -3 || i === 3) continue;
-      if (j < 3) for (let s of [-1, 1]) for (let k = 0; k < 4; k++) lampPost(x + s * 11.1, z + 17 + 35 * k);
+      if (j < 3) for (let s of [-1, 1]) for (let k = 0; k < 4; k++) lampPost(x + s * 15, z + 17 + 35 * k);
       for (let k = -5; k <= 5; k++)
         for (let s of [-1, 1]) {
           batch(x + 1.58 * k, 0.028, z + s * 12, 0.81, 0.034, 2.25, 0x8d95b2);
@@ -453,7 +457,7 @@ function makeLoop() {
     if (i % 2 === 0 && min(abs(p.x), abs(p.z)) > 16)
       for (let s of [-1, 1]) {
         let yaw = angleTo(p, coords[(i + 1) % coords.length]);
-        lampPost(p.x + cos(yaw) * 15 * s, p.z + sin(yaw) * 15 * s, 0, 0x79dfff, 9);
+        lampPost(p.x + cos(yaw) * 18 * s, p.z + sin(yaw) * 18 * s, 0, 0x79dfff, 9);
       }
     if (tunnel) {
       batch(p.x, 9, p.z, 33, 1, 35.3, 0x171a2b);
@@ -502,7 +506,7 @@ function makeClimb() {
     batch((q.x + p.x) / 2, (p.y + q.y) / 2 - 2, (p.z + q.z) / 2, 19, 3, dist(p, q) + 0.8, 0x282c48, -a);
     if (i % 5 === 0) {
       batch(p.x, p.y / 2 - 2, p.z, 4, max(1, p.y - 2), 4, 0x2a3045);
-      lampPost(p.x + 8.8 * cos(a), p.z + 8.8 * sin(a), p.y, 0xffd399, 6);
+      lampPost(p.x + 13 * cos(a), p.z + 13 * sin(a), p.y, 0xffd399, 6);
     }
     if (i % 2 === 0) {
       let offset = 16 + rand() * 40;
@@ -546,6 +550,7 @@ function skyline() {
     }
     batch(x, h + 4, z, w * 0.55, 8, w * 0.55, 0x272342);
     batch(x, h + 9, z, w * 0.56, 2, w * 0.56, c);
+    for (let s of [-1, 1]) batch(x, h * 0.62, z + s * (w / 2 + 0.3), w * 0.5, h * 0.09, 0.3, c);
     if (h > 218) {
       batch(x, h + 26, z, 1.6, 42, 1.6, c);
       batch(x, h + 47, z, 3, 3, 3, 0xff1956);
@@ -564,6 +569,24 @@ function skyline() {
   }
 }
 skyline();
+
+// Slow sweeping searchlights over downtown.
+const beams = [[-210, -350], [70, -210], [210, 70], [-70, 140]].map(([x, z], i) => {
+  const geo = new T.CylinderGeometry(16, 1.5, 420, 12, 1, true);
+  geo.translate(0, 210, 0);
+  const m = new T.Mesh(
+    geo,
+    new T.MeshBasicMaterial({ color: i % 2 ? 0x55e8ff : 0xff55c8, transparent: true, opacity: 0.07, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }),
+  );
+  m.position.set(x, 110, z);
+  m.onBeforeRender = () => {
+    let t = performance.now() / 4000 + i * 1.7;
+    m.rotation.set(Math.sin(t) * 0.45, 0, Math.cos(t * 0.8) * 0.45);
+    m.updateMatrixWorld();
+  };
+  scene.add(m);
+  return m;
+});
 
 const loopPath = makeLoop(),
   climbPath = makeClimb();
@@ -621,6 +644,54 @@ function routeTo(a, b) {
   if (pts.length > 1 && dist(a, pts[1]) < dist(pts[0], pts[1])) pts.shift();
   return pts;
 }
+// Open countryside west of the city: a long loop, a cross road and room to drive off-road.
+const wild = [[-750,0],[-900,-450],[-1250,-750],[-1650,-450],[-1700,200],[-1400,700],[-950,600],[-750,0]].map(([x, z]) => point(x, z));
+roadStrip([point(-560, 0), point(-750, 0)], 11, 3);
+roadStrip(wild, 12, 3);
+roadStrip([point(-750, 0), point(-1150, -80), point(-1700, 200)], 9, 3);
+{
+  const grass = mesh(scene, planeGeo, material(0x17302c, false), -1240, -0.12, -25);
+  grass.rotation.x = -PI / 2;
+  grass.scale.set(1280, 2100, 1);
+  const rng = seedRand(77);
+  for (let i = 0; i < 700; i++) {
+    let x = -1850 + rng() * 1220,
+      z = -1000 + rng() * 1950;
+    if (surface({ x, z }).edge < 9) continue;
+    let h = 4 + rng() * 7;
+    batch(x, h * 0.2, z, 0.7, h * 0.4, 0.7, 0x3a2a24);
+    for (let k = 0; k < 3; k++)
+      batch(x, h * (0.45 + k * 0.22), z, h * (0.55 - k * 0.14), h * 0.24, h * (0.55 - k * 0.14), [0x1f6b52, 0x27805c, 0x33996a][k], rng());
+  }
+  for (let i = 0; i < 2200; i++) {
+    let x = -1840 + rng() * 1220,
+      z = -1000 + rng() * 1940;
+    if (surface({ x, z }).edge < 3) continue;
+    let s = 0.5 + rng() * 2;
+    batch(x, 0, z, s, i % 9 ? 0.25 : s, s, i % 9 ? (i % 2 ? 0x2c5a45 : 0x45703c) : 0x66708c, rng() * 3);
+  }
+  // Ridge line on the horizon.
+  for (let i = 0; i < 26; i++) {
+    let z = -1150 + i * 90,
+      h = 60 + rng() * 130;
+    for (let k = 0; k < 5; k++)
+      batch(-1960 - rng() * 40, (h / 5) * (k + 0.5), z, 160 - k * 28, h / 5, 150 - k * 24, k === 4 ? 0xbfd0ff : 0x252b55);
+  }
+}
+// Festival balloons drifting over the island.
+[[-750,-220],[-1200,300],[-300,500],[350,-500],[-1500,-500]].forEach(([x, z], i) => {
+  const g = new T.Group(),
+    hue = [0xff4f7b, 0xffc83d, 0x3df0e0, 0xa46bff, 0x8dff57][i];
+  const bag = new T.Mesh(new T.SphereGeometry(16, 14, 10), new T.MeshBasicMaterial({ color: hue }));
+  bag.scale.y = 1.2;
+  const basket = new T.Mesh(new T.BoxGeometry(5, 4, 5), new T.MeshBasicMaterial({ color: 0x5a3a2a }));
+  basket.position.y = -25;
+  g.add(bag, basket);
+  g.position.set(x, 90 + i * 12, z);
+  bag.onBeforeRender = () => (g.position.y = 90 + i * 12 + Math.sin(performance.now() / 2500 + i) * 6);
+  scene.add(g);
+});
+
 function prepareCity() {
   // Keep the terrain below the driving surface and out of the mirror camera.
   const ground = mesh(scene, planeGeo, material(0x101328, false), 0, -1.96, -300);
@@ -649,7 +720,7 @@ function prepareCity() {
   for (let i = 0; i < 95; i++) {
     let x = rand() * 1450 - 725,
       z = rand() * 1180 - 590;
-    if (max(abs(x), abs(z)) < 626 || (x > 584 && abs(z) < 73)) continue;
+    if (surface({ x, z }).edge < 40 || x < -600 || max(abs(x), abs(z)) < 626 || (x > 584 && abs(z) < 73)) continue;
     let h = 20 + rand() * 160;
     batch(x, h * 0.5, z, 22 + rand() * 30, h, 35, 0x767a95, 0, coldFacades);
     batch(x, h, z, 19, 0.7, 35, pick(neon));

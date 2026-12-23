@@ -779,3 +779,22 @@
   background: #14182be6;
   max-width: 38vw;
 }
+
+/* Buttons: raised keys that sink when pressed */
+button {
+  box-shadow: 0 3px 0 #03050e, inset 0 1px 0 #ffffff1c;
+  transition: transform 0.08s, box-shadow 0.08s, background 0.15s, border-color 0.15s;
+}
+button:hover:not(:disabled), button.focus { transform: translateY(-1px); box-shadow: 0 4px 0 #03050e, 0 0 16px #55f8f74d; }
+button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 #03050e; }
+button:focus-visible { outline: 2px solid var(--ice); outline-offset: 2px; }
+button.primary, .nav button.primary { box-shadow: 0 4px 0 #687d1d; }
+#touch button { min-width: 56px; min-height: 56px; border-radius: 50%; touch-action: none; }
+#miniMap { border: 2px solid #55f8f766; box-shadow: 0 6px 22px #000a; }
+/* Edge darkening that builds with speed */
+#hud::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 52%, #02030add 100%);
+  opacity: var(--rush, 0);
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } #hud::before { display: none; } }

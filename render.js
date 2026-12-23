@@ -181,7 +181,7 @@ const finishPass = new T.ShaderMaterial({
  vec3 b=texture2D(glow,tex).rgb*.1;
  for(int j=0;j<12;j++){float a=float(j)*2.4;vec2 e=vec2(cos(a),sin(a))*px;
  b+=texture2D(glow,tex+e*(1.+float(j)*.44)).rgb*.076;}
- c+=strength*b*.71;
+ c+=strength*b*.98;
  // colour fringing and speed streaks at the edges
  float rush=clamp(velocity,0.,1.)*smoothstep(.2,.65,edge);
  c.r=mix(c.r,texture2D(source,uv+off*.018).r,rush);
@@ -192,6 +192,7 @@ const finishPass = new T.ShaderMaterial({
  float lum=dot(c,vec3(.3,.59,.11));
  c*=mix(vec3(.92,1.,1.14),vec3(1.09,1.,.94),smoothstep(.02,.4,lum));
  c+=vec3(.05,.07,.13)*flash+drop*vec3(.025,.035,.06);
+ c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.16),0.);
  c*=1.06-smoothstep(.26,.75,edge)*.4;
  gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(.475)),1.);}`,
 });

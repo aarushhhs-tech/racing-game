@@ -313,6 +313,16 @@ function vehicle(c, detail = true) {
     breakables = [],
     tails = new T.MeshBasicMaterial({ color: 0xfc143f }),
     tireRadius = heavy ? 0.431 : 0.359;
+  paint.shininess = 140;
+  paint.reflectivity = 0.55;
+  paint.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `#include <dithering_fragment>
+      float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0);
+      gl_FragColor.rgb += rim * vec3(0.35, 0.65, 1.0) * 0.7;`,
+    );
+  };
   let rz = r * 0.647,
     fz = f * 0.626;
   for (let side of [-1, 1]) {

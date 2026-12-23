@@ -665,13 +665,19 @@ function drawMap(small) {
   }
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 1550, (h - 54) / 2290);
-  let cx = small ? p.x : 94,
+  let scale = small ? w / (player.v > 39 ? 650 : 458) : min((w - 40) / 2350, (h - 54) / 2290);
+  let cx = small ? p.x : -530,
     cz = small ? p.z : -174;
   const xy = (a) => [w * 0.5 + (a.x - cx) * scale, h * 0.5 + (a.z - cz) * scale];
   if (small) {
     ctx.fillStyle = '#080e20eb';
     ctx.fillRect(0, 0, w, h);
+  }
+  ctx.save();
+  if (small) {
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-p.yaw);
+    ctx.translate(-w / 2, -h / 2);
   }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -688,6 +694,18 @@ function drawMap(small) {
     ctx.fillStyle = color;
     ctx.fill();
   }
+  [[-120, -105], [-427, 372], [363, -230], [119, 621], [-169, -1065]].forEach((q, i) => {
+    let [x, y] = xy(point(...q)),
+      r = 260 * scale,
+      g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, ['#5a78c8', '#d07040', '#c8a050', '#8068d0', '#50a0b8'][i] + '30');
+    g.addColorStop(1, '#00000000');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  });
+  for (let a of streets)
+    if (!small || abs(a.a.x - p.x) + abs(a.a.z - p.z) <= 660)
+      line([a.a, a.b], '#02040c', max(1.8, scale * a.width * 1.7) + 3);
   for (let a of streets) {
     if (small && abs(a.a.x - p.x) + abs(a.a.z - p.z) > 660) continue;
     line(
@@ -711,7 +729,10 @@ function drawMap(small) {
         ctx.fillStyle = '#dae7ff';
         ctx.textAlign = 'center';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText(cityNames[i].toUpperCase(), ...xy(point(...q)));
+        ctx.strokeStyle = '#050814';
+        ctx.lineWidth = 4;
+        ctx.strokeText(cityNames[i], ...xy(point(...q)));
+        ctx.fillText(cityNames[i], ...xy(point(...q)));
       }
   } else if (race) {
     let q = race.e.route;
@@ -749,6 +770,18 @@ function drawMap(small) {
   ctx.stroke();
   ctx.fill();
   ctx.restore();
+  ctx.restore();
+  if (small) {
+    let r = min(w, h) / 2 - 11,
+      x = w / 2 - Math.sin(p.yaw) * r,
+      y = h / 2 - Math.cos(p.yaw) * r;
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('N', x, y);
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 function write(id, html) {
   let el = $(id);
@@ -758,13 +791,14 @@ function write(id, html) {
   }
 }
 function hudUpdate() {
+  hud.style.setProperty('--rush', foot ? 0 : min(1, max(0, (Math.abs(player.v) - 30) / 30)));
   let p = driverPos(),
     e = race?.e,
     hit = currentHint(),
     u = gamepadActive;
   let card =
     '<small class=cyan>' +
-    (p.y < -6 ? 'B1 • Car meet' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
+    (p.x < -600 ? 'Outback' : p.y < -6 ? 'B1 • Car meet' : p.z > 585 ? 'South Coast' : cityNames[avenue(p.x, p.z)]) +
     '</small>';
   hud.querySelector('[data-code=KeyM]').hidden = !!(race || police.heat || explosion || ext.activeJob?.());
   if (race) {
@@ -934,6 +968,7 @@ function controls() {
   try {
     g = Array.from(navigator.getGamepads()).find(Boolean);
   } catch {}
+  g = g && standardPad(g);
   gamepadActive = !!g;
   pad = {};
   if (g) {
@@ -1073,3 +1108,39 @@ setVehicle(profile.car);
 place(home);
 refresh();
 requestAnimationFrame(loop);
+
+document.addEventListener('pointermove', (e) => {
+  let el = e.target;
+  if (el.id !== 'mapCanvas') return;
+  let b = el.getBoundingClientRect(),
+    hit = mapHits.find((m) => Math.hypot(e.clientX - b.left - m.x, e.clientY - b.top - m.y) < 14),
+    ev = hit && events.find((v) => v.id === hit.id);
+  el.title = ev ? ev.name : '';
+  el.style.cursor = ev ? 'pointer' : 'default';
+});
+
+function standardPad(g) {
+  if (g.mapping === 'standard') return g;
+  const v = (i) => g.buttons[i]?.value || 0,
+    hat = g.axes[9],
+    on = (a, b) => ({ value: hat !== undefined && hat >= a && hat <= b ? 1 : 0 });
+  const buttons = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({ value: v(i) }));
+  buttons.push(
+    hat > 0.85 && hat <= 1.05 ? { value: 1 } : on(-1.05, -0.65),
+    on(-0.05, 0.35),
+    on(0.45, 0.95),
+    on(-0.6, -0.1),
+  );
+  return { buttons, axes: [g.axes[0], g.axes[1], g.axes[2], g.axes[5] ?? g.axes[3]], vibrationActuator: g.vibrationActuator };
+}
+window.addEventListener('gamepadconnected', () => toast('Controller connected: ZR gas, ZL brake, B nitro, Y drift', 5));
+// Mouse driving: hold left for nitro, right for handbrake, wheel changes camera.
+const stage = $('screen');
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+stage.addEventListener('pointerdown', (e) => {
+  if (state === 'drive' && e.pointerType === 'mouse') keys[e.button === 2 ? 'Space' : 'ShiftLeft'] = 1;
+});
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'mouse') keys[e.button === 2 ? 'Space' : 'ShiftLeft'] = 0;
+});
+stage.addEventListener('wheel', () => state === 'drive' && press('KeyC'), { passive: true });

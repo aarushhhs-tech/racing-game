@@ -623,6 +623,15 @@ function driveStep(dt, input) {
   p.x += sin(heading) * dt * v;
   p.z -= cos(heading) * dt * v;
   let q = surface(p);
+  if (q.edge > -0.98 && p.x < -600) {
+    // Off-road: free to roam, but the grass slows you down.
+    p.x = max(-1850, p.x);
+    p.z = clamp(p.z, -1000, 940);
+    p.v = clamp(p.v, -12, max(30, abs(p.v) - 28 * dt));
+    p.y = 0;
+    p.pitch = 0;
+    return;
+  }
   if (q.edge > -0.98) {
     let nx = (p.x - q.x) / q.d,
       nz = (p.z - q.z) / q.d;
@@ -668,7 +677,7 @@ function updateView(dt) {
   height += vista * 4.7;
   look += vista * 9;
   // Pull the camera in around corners instead of passing through a facade.
-  while (back > 2.5 && surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3)
+  while (back > 2.5 && p.x > -600 && surface({ x: p.x - sin(yaw) * back, z: p.z + cos(yaw) * back }).edge > 1.3)
     back -= 0.6;
   let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.052 : 0)) * ((Math.random() - 0.5) * 2);
   cam.position.set(
