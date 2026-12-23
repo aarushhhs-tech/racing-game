@@ -199,10 +199,50 @@
       profile.cinema ? 570 : 80,
     );
   }
+  // Single-deck baccarat. The final digit determines the hand value.
+  function baccarat(choice) {
+    if (!stake()) return;
+    const deck = Array.from({ length: 52 }, (_, i) => (i % 13) + 1);
+    const draw = () => deck.splice(floor(Math.random() * deck.length), 1)[0];
+    const value = (c) => (c >= 10 ? 0 : c);
+    const score = (hand) => hand.reduce((a, c) => a + value(c), 0) % 10;
+    const p = [draw(), draw()],
+      b = [draw(), draw()];
+    const a = score(p),
+      d = score(b);
+    if (max(a, d) < 8) {
+      if (a <= 5) p.push(draw());
+      const third = value(p[2]);
+      if (
+        p.length === 2
+          ? d < 6
+          : d < 3 ||
+            (d === 3 && third !== 8) ||
+            (d === 4 && third >= 2 && third <= 7) ||
+            (d === 5 && third >= 4 && third <= 7) ||
+            (d === 6 && (third === 6 || third === 7))
+      )
+        b.push(draw());
+    }
+    const winner = score(p) === score(b) ? 'tie' : score(p) > score(b) ? 'player' : 'banker';
+    const display = (hand) =>
+      hand.map((n) => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' })[n] || n).join('  ') + '  →  ' + score(hand);
+    q('#hands').textContent = 'Player   ' + display(p) + '   /   Banker   ' + display(b);
+    settle(
+      winner === choice ? (winner === 'tie' ? 9 : winner === 'banker' ? 1.95 : 2) : winner === 'tie' ? 1 : 0,
+      winner === 'tie' ? 'Tie' : winner + ' wins',
+    );
+  }
   function show(next, message = '') {
     tab = next;
     const btn = (act, label) => `<button data-act="${act}">${label}</button>`;
     const body = {
+      baccarat:
+        '<h3 id=hands>Closest to nine wins</h3><div class=bar>' +
+        btn('player', 'Player ×2') +
+        btn('banker', 'Banker ×1.95') +
+        btn('tie', 'Tie ×9') +
+        '</div><p>Only the last digit counts. Face cards and tens are zero. Ties return side bets.</p>',
       races:
         '<canvas width=520 height=210></canvas><div class=bar>' +
         field.map((c, i) => btn('car' + i, `${c.name} ×${c.odds}`)).join('') +
@@ -238,7 +278,7 @@
         '</div>',
     }[next];
     q('div').innerHTML =
-      `<small>PORT LUMA　 ◆　 GAME CASH ONLY</small><h2>Lucky Gate</h2><p>Balance <b id=cash></b></p><div class=bar>${btn('races', 'Race betting')}${btn('slots', 'Slots')}${btn('dice', 'Dice')}${btn('poker', 'Poker')}${btn('blackjack', 'Blackjack')}${btn('roulette', 'Roulette')}</div>${body}` +
+      `<small>PORT LUMA　 ◆　 GAME CASH ONLY</small><h2>Lucky Gate</h2><p>Balance <b id=cash></b></p><div class=bar>${btn('races', 'Race betting')}${btn('slots', 'Slots')}${btn('dice', 'Dice')}${btn('poker', 'Poker')}${btn('blackjack', 'Blackjack')}${btn('roulette', 'Roulette')}${btn('baccarat', 'Baccarat')}</div>${body}` +
       `<div class=bar>Bet ${[100, 500, 2500].map((n) => btn('bet' + n, (n === bet ? '✓ ' : '') + money(n))).join('')}</div>` +
       `<small id=recent16></small><p id=msg aria-live=polite></p><div class=bar>${profile.cash < 100 ? btn('gift', 'Claim $500 house gift') : ''}${btn('exit', 'Leave')}</div>`;
     wallet();
@@ -273,7 +313,8 @@
       }
       if (act === 'exit') return close();
       if (busy) return say('Wait for this round to finish');
-      if (act.startsWith('car')) race(+act.slice(3));
+      if (['player', 'banker', 'tie'].includes(act)) baccarat(act);
+      else if (act.startsWith('car')) race(+act.slice(3));
       else if (['low', 'high', 'seven'].includes(act)) dice(act);
       else if (act === 'spin') slots();
       else if (['red', 'black', 'green'].includes(act)) roulette(act);
