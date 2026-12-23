@@ -57,6 +57,7 @@
           tile('game~pool', 'Pool', 'Corner pocket') +
           tile('casino', 'Lucky Gate', 'Table games and race betting') +
           tile('storm', 'Thunderstorm', 'Heavy rain, thunder and lightning', profile.storm ? 'ON' : 'OFF') +
+          tile('stations', 'City radio', 'Neon 81 • Sunset AM • off', ext.station()) +
           tile('cycle', 'Time of day', 'Sunrise, sunset and midnight', profile.sky === 3 ? 'CYCLE' : 'FIXED'),
       ) +
       group(
@@ -96,6 +97,11 @@
     if (k === 'n-cycle') {
       profile.sky = profile.sky === 3 ? 0 : 3;
       save();
+      refresh();
+      return true;
+    }
+    if (k === 'n-stations') {
+      ext.tuneRadio();
       refresh();
       return true;
     }

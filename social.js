@@ -310,6 +310,10 @@
   ext.release = () => {
     if ([0, 1, 3, 6].includes(profile.garage[profile.car].e)) {
       burst(1440, 0.24, 0.016, 420);
+      for (let i = 1; i <= 3; i++)
+        setTimeout(() => {
+          if (state === 'drive') burst(1240 - 110 * i, 0.07, 0.021 / i, 510 - 60 * i);
+        }, i * 68);
       noise(0.21, 0.023);
     }
   };
@@ -362,6 +366,91 @@
         burst(420, 0.36, 0.009, 407);
         burst(515, 0.37, 0.009, 498);
       }
+    }
+  };
+})();
+
+// Local instrumental stations. Speech is optional and restricted to installed voices.
+(() => {
+  const names = ['Off', 'Neon 81', 'Sunset AM'];
+  const breaks = [
+    [
+      'Mika on Neon 81. You are listening to the night shift.',
+      'Westline report. The sky deck is open. Take the west ramp.',
+      'Kai Works. Big turbos, small invoices. Find us in Prism Core.',
+      'Next up, a midnight run from the harbor to the hills.',
+    ],
+    [
+      'Welcome back to Sunset AM. This is Rio.',
+      'Traffic watch. Crews are changing lanes on Westline Avenue.',
+      'Jet Fuel. Top up on nitro while you grab a coffee.',
+      'You are cruising with Rio. Take the long road home.',
+    ],
+  ];
+  let step = 0,
+    next = 0,
+    announcement = 0,
+    index = 0;
+  ext.station = () => names[profile.station || 0];
+  ext.tuneRadio = () => {
+    profile.station = ((profile.station || 0) + 1) % 3;
+    step = next = announcement = index = 0;
+    save();
+    toast('Radio • ' + ext.station());
+  };
+  function note(at, key, volume, duration, type, slide = 0) {
+    const o = audioCtx.createOscillator(),
+      gain = audioCtx.createGain(),
+      hz = 440 * Math.pow(2, (key - 69) / 12);
+    o.type = type;
+    o.frequency.setValueAtTime(hz, at);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, at + duration);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(volume, at + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+    o.connect(gain);
+    gain.connect(audioCtx.destination);
+    o.start(at);
+    o.stop(at + duration);
+  }
+  const previous = ext.sound;
+  ext.sound = () => {
+    previous();
+    if (!profile.station || !profile.sound || state !== 'drive' || !audioCtx) return;
+    const now = audioCtx.currentTime,
+      s = profile.station - 1,
+      beat = 15 / [118, 88][s];
+    if (now >= announcement) {
+      announcement = now + 32;
+      const text = breaks[s][index++ % 4];
+      toast(ext.station() + ' • ' + text, 4);
+      const voice = window.speechSynthesis
+        ?.getVoices()
+        .find((v) => v.localService && v.lang.startsWith('en'));
+      if (voice && !speechSynthesis.speaking) {
+        const line = new SpeechSynthesisUtterance(text);
+        line.voice = voice;
+        line.rate = s ? 0.94 : 1.06;
+        line.pitch = s ? 0.9 : 1.1;
+        line.volume = 0.56;
+        speechSynthesis.speak(line);
+      }
+    }
+    if (next < now - 0.25) next = now;
+    while (next < now + 0.1) {
+      const n = step % 16,
+        bar = floor(step / 16) % 8;
+      const root = (s ? [41, 38, 36, 43, 41, 38, 45, 43] : [38, 34, 41, 36, 38, 34, 36, 33])[bar];
+      if (n % 4 === 0 || n === 11) note(next, root, 0.046, beat * 3.8, 'triangle');
+      if (n % 4 === 0 && (!s || n === 0 || n === 8)) note(next, 47, 0.085, 0.16, 'sine', 32);
+      if (n % 4 === 2) note(next, 100, 0.005, 0.067, 'triangle', 880);
+      if (n % 2 === 0) {
+        const pitch = (s ? [7, 10, 14, 17, 19, 17, 14, 10] : [0, 7, 12, 15, 12, 7, 10, 7])[n / 2];
+        note(next, root + 12 + pitch, 0.023, beat * (s ? 5 : 2.6), s ? 'sine' : 'triangle');
+      }
+      if (!n) for (const interval of [12, 15, 19]) note(next, root + interval, 0.014, beat * 15, 'sine');
+      step++;
+      next += beat;
     }
   };
 })();
