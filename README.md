@@ -2,6 +2,17 @@
 
 Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
 
+## Westline
+
+Open **Quick play → Westline** or press **T → Westline**. Choose **Sky Deck**, drive straight up the entrance ramp and turn left on the roof to reach the exit. Westline Plaza has a diner, an arcade in North Mall and a dealership. Stop near Jet Fuel for repairs and nitro. Homes you own can each display an assigned car.
+
+- **Driving**. In the Engine lab choose balanced, rear-, front- or all-wheel drive. Hold W and S together while stopped, then release S at the launch prompt. For a burnout hold W and Space at rest. Add steering for a donut.
+- **Vehicle controls**. L toggles headlights. Z and X signal in free roam. Park and press O for doors, B for hood or N for trunk. V opens photo mode with three parked inspection presets. C cycles views. The cockpit includes rain-sensitive wipers and a moving instrument cluster.
+- **Track**. Set a solo qualifying lap under 2 minutes for a 1.2 second advantage in the Invitational, or under 1 minute 45 seconds for 2.4 seconds. A track day gives you three timed laps. Stop beside a waiting driver at a red light and press Y or D-pad right when prompted to start a duel.
+- **Replay**. Pause, seek, change camera and choose Add cut. Set in and out points, select a playback rate and loop the edit. Reset clears the cuts. Edits are session-only. Close finishes show an estimated gap.
+- **Photo tour**. Choose a stop, park within 35 m and frame your car in photo mode. Save a PNG with Space to collect the one-time reward for that stop.
+- **Activities**. Take a getaway job, beat a crew, play three holes at Willow or try baccarat with fictional cash at Lucky Gate. City radio cycles between two locally synthesized music stations and off. DJ announcements appear as text with optional narration when an installed English browser voice is available. A separate storm toggle enables thunder and lightning.
+
 ## Driving and graphics
 
 Choose **Settings & controls → Chase camera**. Smooth is the default. Tight follows turns faster and Relaxed gives the car more room to rotate before the view catches up. Press C to switch views. High graphics enables multisampling when supported. Lower graphics reuse the reflection image between updates.
@@ -128,5 +139,7 @@ Run `node tests/smoke.cjs` from the project root for a headless simulation of al
 Run `python tests/lifestyle.py` to check character changes, casino outcomes, property decor, shopping, manual driving and Quick play. Run `python tests/pair.py` to check invitations and a synchronized course selection across two tabs. It substitutes a local browser channel for WebRTC, so NAT traversal and internet connectivity still require testing on separate devices.
 
 Run `python standalone.py` to rebuild the standalone HTML in the parent folder. The optional streaming player and remote multiplayer require a network connection.
+
+Run `python tests/westline.py` for launch controls, parking ramps, duels, getaway jobs, club events and save persistence.
 
 Run `python tests/city.py` for city map navigation, phone layout, custom pins, traffic, market rewards and race entry.
