@@ -624,6 +624,29 @@ function streetLighting(view) {
   pools.instanceMatrix.needsUpdate = true;
   if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
 }
+// Shared contact shadows follow parked and moving cars in one draw.
+const fleetShadows=new T.InstancedMesh(planeGeo,asphaltShadow,96);
+fleetShadows.layers.set(1);
+fleetShadows.frustumCulled=false;
+scene.add(fleetShadows);
+function updateShadows(view){
+  const m=fleetShadows;
+  m.count=0;
+  function cast(car){
+    if(!car.visible||!car.parent||m.count>=96||car.position.distanceToSquared(view)>10000)return;
+    dummy.position.copy(car.position);
+    dummy.position.y+=.048;
+    dummy.rotation.set(car.rotation.x-PI/2,car.rotation.y,0,'YXZ');
+    dummy.scale.set(4.6,6.6,1);
+    dummy.updateMatrix();
+    m.setMatrixAt(m.count++,dummy.matrix);
+  }
+  for(const a of trafficModels)cast(a);
+  for(const o of worldCars)cast(o.car);
+  for(const a of rivals)cast(a.car);
+  for(const a of cops)cast(a.car);
+  m.instanceMatrix.needsUpdate=true;
+}
 function animateCity(dt) {
   nightTrain.position.x = ((worldTime * 39 + 580) % 1620) - 760;
   let p = driverPos(),
@@ -666,13 +689,14 @@ function animateCity(dt) {
     )
     .sort((a, b) => dist(a, view) - dist(b, view));
   let allowed = [6, 10, 14][profile.quality];
+  nearby.length=min(nearby.length,allowed);
   // Keep a vehicle's appearance stable while it passes the camera.
   for (let m of trafficModels)
-    if (m.owner && !nearby.slice(0, allowed).includes(m.owner)) {
+    if (m.owner && !nearby.includes(m.owner)) {
       m.visible = false;
       m.owner = null;
     }
-  for (let a of nearby.slice(0, allowed)) {
+  for (let a of nearby) {
     let m = trafficModels.find((m) => m.owner === a) || trafficModels.find((m) => !m.owner);
     if (!m) continue;
     m.visible = true;
@@ -696,6 +720,7 @@ function animateCity(dt) {
     driver.rotation.y = -foot.yaw;
     ext.stride?.(foot);
   }
+  updateShadows(view);
   racingLine();
   setGPSMarker();
 }

@@ -242,6 +242,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
+const dawnColor=new T.Color(0x8eb4e7);
 function render(viewCar, blur = 0) {
   const w = profile.weather,
     q = profile.quality;
@@ -250,9 +251,10 @@ function render(viewCar, blur = 0) {
   let cutoff = [246, 390, 565][q] + 1100 * elevated;
   for (let m of blocks) {
     let sphere = m.boundingSphere;
-    m.visible = cam.position.distanceTo(sphere.center) - sphere.radius < cutoff + (m.visible ? 35 : 0);
+    m.visible = cam.position.distanceToSquared(sphere.center) < (sphere.radius+cutoff+(m.visible?35:0))**2;
   }
-  for (let o of ads3D) o.visible = cam.position.distanceToSquared(o.position) < [7400, 15900, 30300][q];
+  const signRange=[102,150,196][q];
+  for(const o of ads3D)o.visible=cam.position.distanceToSquared(o.position)<(signRange+(o.visible?16:0))**2;
   scene.fog.color.set(w === 3 ? 0x5d617c : 0x262457);
   skyDome.material.uniforms.haze.value = [0, 0.08, 0.3, 0.73][w];
   let sky = skyDome.material.uniforms,
@@ -260,7 +262,7 @@ function render(viewCar, blur = 0) {
   sky.sun.value = day;
   sky.morning.value = profile.sky === 3 ? 0.5 + 0.5 * sin(worldTime / 67) : profile.sky === 2 ? 1 : 0;
   sky.seconds.value = worldTime;
-  scene.fog.color.lerp(tempColor.set(0xd77065).lerp(new T.Color(0x8eb4e7), sky.morning.value), day * 0.76);
+  scene.fog.color.lerp(tempColor.set(0xd77065).lerp(dawnColor, sky.morning.value), day * 0.76);
   keyLight.intensity = 2.15 + day * 1.7;
   keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffb578), day);
   const u = wet.uniforms;

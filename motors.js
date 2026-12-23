@@ -91,7 +91,7 @@
  .cab #dash:before,.cab #dash:after{content:'';position:absolute;bottom:76%;width:5vw;height:130vh;background:linear-gradient(90deg,#080a14,#222736,#111522);transform-origin:bottom}
  .cab #dash:before{left:0;transform:rotate(19deg)}.cab #dash:after{right:0;transform:rotate(-19deg)}
  #motorNotice{position:absolute;left:50%;bottom:20%;transform:translate(-50%);font:700 14px 'Space Grotesk';color:#dcff45;background:#080d1be8;padding:8px 15px;border-radius:10px;text-align:center;pointer-events:none}
- .cab #motorNotice{bottom:32%}
+ .cab #motorNotice{bottom:42%}.cab #cue{bottom:30%}.cab #gauge{opacity:.74}
  `;
   document.head.append(style);
   hud.insertAdjacentHTML(
