@@ -1,0 +1,97 @@
+#menu .atlas {
+  grid-template-columns: 1.55fr 1fr;
+}
+.atlas .cartography {
+  overflow: hidden;
+}
+#mapCanvas {
+  touch-action: none;
+  cursor: grab;
+}
+#mapCanvas:active {
+  cursor: grabbing;
+}
+.atlas .tools,
+.atlas .layers {
+  display: flex;
+  gap: 5px;
+}
+.atlas .tools {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 1;
+}
+.atlas .tools button,
+.atlas .layers button {
+  padding: 8px 11px;
+  font: 700 12px system-ui;
+  border-radius: 8px;
+  background: #121c34e8;
+  color: white;
+}
+.atlas .tools button:hover,
+.atlas .layers button:hover {
+  background: #374665;
+}
+.atlas .layers {
+  margin: 10px 0 14px;
+}
+.atlas .layers button {
+  flex: 1;
+  padding: 9px 3px;
+}
+.atlas .layers .chosen {
+  background: #caff51;
+  color: #091326;
+}
+.atlas .mapTip {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  background: #0b1428dd;
+  color: #d8eaff;
+  font: 600 11px system-ui;
+  border-radius: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.atlas .events {
+  min-width: 0;
+}
+.atlas .events .eventlist {
+  flex: 1;
+  min-height: 38px;
+}
+@media (max-width: 760px), (max-height: 550px) {
+  .atlas .mapTip {
+    display: none;
+  }
+  .atlas .layers {
+    margin: 3px 0 6px;
+  }
+  .atlas .tools {
+    top: 5px;
+    right: 6px;
+  }
+  .atlas .tools button,
+  .atlas .layers button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .atlas .events .brief {
+    padding-top: 5px;
+    margin-top: 4px;
+  }
+  .atlas .events h2 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #menu .panel.atlas {
+    grid-template-columns: 100%;
+    grid-template-rows: 42% 58%;
+  }
+}

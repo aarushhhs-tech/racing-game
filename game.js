@@ -200,7 +200,7 @@ function enterCity(reset = true) {
   audioOn();
   if (reset) {
     if (!ext.homePosition?.()) ext.depart?.();
-    toast('M  Race map    /    T  City guide    /    V  Photo', 3);
+    toast('M  City map    /    T  City guide    /    V  Photo', 3);
   }
 }
 function currentHint() {

@@ -234,6 +234,11 @@ function simulateTraffic(dt) {
           (profile.traffic === 0 && k % 3 !== 0) ||
           (profile.traffic !== 2 && a.extra)));
     if (a.ghost && a.extra) continue;
+    if (a.fleet && !a.destroyed && abs(a.x - p.x) + abs(a.z - p.z) > 330) {
+      a.s = (a.s + a.cruise * dt) % a.path.length;
+      moveTraffic(a);
+      continue;
+    }
     if (a.destroyed > 0) {
       a.destroyed -= dt;
       if (a.destroyed <= 0) {
@@ -246,7 +251,12 @@ function simulateTraffic(dt) {
       a.lane = approach(a.lane, (floor(a.s / 640) + k) % 2 ? 5.2 : 10.7, 0.67, dt);
     }
     let room = Infinity;
-    if (!a.express) {
+    if (a.fleet) {
+      for (const other of a.fleet)
+        if (other !== a) room = min(room, ((other.s - a.s + a.path.length) % a.path.length) - 7);
+      const turn = abs(delta(along(a.path, (a.s + 12) % a.path.length).yaw - a.yaw));
+      if (turn > 0.35) room = min(room, 7);
+    } else if (!a.express) {
       let n = Math.ceil(a.s / 140),
         gap = n * 140 - a.s,
         j = (n - 3) * a.dir * (a.axis ? 1 : -1);

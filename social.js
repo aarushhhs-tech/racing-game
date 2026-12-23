@@ -92,7 +92,7 @@
     const covered =
       (profile.weather === 2 || (profile.weather === 1 && k % 2)) &&
       !a.down &&
-      !a.role &&
+      (!a.role || a.role === 'walk') &&
       (role === 'walk' || role === 'chat') &&
       k % 4 !== 0 &&
       canopies.count < 200;
@@ -249,6 +249,7 @@
         }
         if (hypot(x - view.x, z - view.z) > 1.4) draw(a, x, z, 0, yaw, role, d);
       }
+    ext.walkers?.(view, draw);
     if (canopies.count) {
       canopies.instanceMatrix.needsUpdate = true;
       canopies.instanceColor.needsUpdate = true;

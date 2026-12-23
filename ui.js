@@ -7,8 +7,7 @@ let focusIndex = -1,
   toastID,
   garageYaw = 0.64,
   dragging = null;
-let mapHits = [],
-  initial = true,
+let initial = true,
   previousTime = 0;
 const escapeHTML = (s) =>
   String(s).replace(
@@ -88,7 +87,7 @@ function homeScreen() {
     '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>AFTERGLOW</div><div class=nav>' +
     primary('drive', 'Enter city') +
     btn('quick', 'Quick play <span class=cyan>▶</span>') +
-    btn('map', 'Race map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
+    btn('map', 'City map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
     btn('night', 'City guide <span class="numbers cyan">T  /  EXPLORE</span>') +
     btn('garage', 'Garage <span class="numbers cyan">' + profile.owned.length + ' CARS</span>') +
     '</div></section>' +
@@ -273,11 +272,7 @@ function raceScreen() {
     }[e.type];
   if (e.laps === 1 && e.type === 'Circuit') desc = 'One lap. Brake early for tight alley corners.';
   return (
-    '<section class="panel mapbox"><div class=cartography><canvas id=mapCanvas aria-label="Map of Port Luma"></canvas><div class=eyebrow>PORT LUMA　 /　 <span class=cyan>' +
-    profile.rep +
-    ' REP</span></div></div><div class=events><div class=row><h2>Race map</h2>' +
-    btn('back', 'Back', 'ghost') +
-    '</div><div id=eventlist class=eventlist>' +
+    '<div id=eventlist class=eventlist>' +
     list +
     '</div><div class=brief><div class=row><h3>' +
     e.name +
@@ -331,7 +326,7 @@ function pauseScreen() {
         ? (race.e.custom ? '' : btn('restart', 'Restart event')) + btn('abandon', 'Abandon event')
         : police.heat
           ? btn('surrender', 'Surrender • ' + money(min(police.heat * 800, profile.cash)))
-          : btn('map', 'Race map') + btn('shoproute', 'GPS • Kai Works') + btn('home', 'Return to garage')) +
+          : btn('map', 'City map') + btn('shoproute', 'GPS • Kai Works') + btn('home', 'Return to garage')) +
     btn('settings', 'Settings & controls') +
     '</div>';
   return shell('Paused', body, 'Esc');
@@ -368,7 +363,7 @@ function refresh(keep = false) {
     home: homeScreen,
     garage: () => garageScreen(),
     tune: () => garageScreen(true),
-    map: raceScreen,
+    map: ext.atlasScreen,
     parts: shopScreen,
     settings: preferences,
     pause: pauseScreen,
@@ -376,7 +371,7 @@ function refresh(keep = false) {
   }[state]();
   if (state === 'map') {
     $('eventlist').scrollTop = old;
-    $('eventlist').querySelector('.active').scrollIntoView({ block: 'nearest' });
+    $('eventlist').querySelector('.active')?.scrollIntoView({ block: 'nearest' });
     drawMap(false);
   }
   if (keep && focusIndex >= 0) focusMenu(focusIndex);
@@ -596,16 +591,7 @@ function action(what) {
 menu.addEventListener('click', (e) => {
   let b = e.target.closest('[data-action]');
   if (b) action(b.dataset.action);
-  if (e.target.id === 'mapCanvas') {
-    let { offsetX: x, offsetY: y } = e,
-      hit = mapHits
-        .filter((a) => hypot(x - a.x, y - a.y) < 16)
-        .sort((a, b) => hypot(x - a.x, y - a.y) - hypot(x - b.x, y - b.y))[0];
-    if (hit) {
-      selected = hit.id;
-      refresh();
-    }
-  }
+  if (e.target.id === 'mapCanvas') ext.atlasClick(e);
 });
 function changeSetting(t) {
   let c = profile.garage[garageIndex];
@@ -659,57 +645,6 @@ function mapBounds() {
     zs = pts.map((a) => a.z);
   return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 }
-// District names sit on their own backing, drawn last so roads and markers never cross them.
-function mapLabels(ctx, xy, w) {
-  ctx.font = 'bold 11px monospace';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  [
-    [-120, -250],
-    [-520, 520],
-    [430, -330],
-    [119, 760],
-    [-420, -1065],
-  ].forEach((q, i) => {
-    let [x, y] = xy(point(...q)),
-      half = ctx.measureText(cityNames[i]).width / 2 + 6;
-    x = max(half + 4, min(w - half - 4, x));
-    ctx.fillStyle = '#070b1ad9';
-    ctx.fillRect(x - half, y - 9, half * 2, 18);
-    ctx.fillStyle = '#dae7ff';
-    ctx.fillText(cityNames[i], x, y + 1);
-  });
-  ctx.textBaseline = 'alphabetic';
-}
-function mapLegend(ctx, w, h) {
-  let items = [
-      ['#49fcff', 'Race'],
-      ['#ff537d', 'Boss'],
-      ['#80879d', 'Locked'],
-      ['#71ff76', 'Kai Works'],
-      ['#ffffff', 'Home'],
-      ['#ff4fd8', 'Orb'],
-      ['#ffd23f', 'Camera'],
-    ],
-    x = 16,
-    y = h - 30;
-  ctx.font = '10px monospace';
-  ctx.textAlign = 'left';
-  for (let [color, name] of items) {
-    let width = ctx.measureText(name).width + 24;
-    if (x + width > w - 8) {
-      x = 16;
-      y += 16;
-    }
-    ctx.beginPath();
-    ctx.arc(x + 3, y - 3, 3.5, 0, TAU);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.fillStyle = '#aab8dc';
-    ctx.fillText(name, x + 11, y);
-    x += width;
-  }
-}
 function drawMap(small) {
   let el = $(small ? 'miniMap' : 'mapCanvas');
   if (!el) return;
@@ -736,6 +671,7 @@ function drawMap(small) {
   let cx = small ? p.x : (b.x0 + b.x1) / 2,
     cz = small ? p.z : (b.z0 + b.z1) / 2,
     midY = small ? h * 0.5 : top + (h - top - foot_) / 2;
+  if (!small && ext.viewport) ({ cx, cz, scale, midY } = ext.viewport(w, h, scale, cx, cz));
   const xy = (a) => [w * 0.5 + (a.x - cx) * scale, midY + (a.z - cz) * scale];
   if (small) {
     ctx.fillStyle = '#080e20eb';
@@ -820,26 +756,19 @@ function drawMap(small) {
     );
   }
   if (!small) {
-    mapHits = [];
-    line(events[selected].route.points, '#05070f', 7 * k);
-    line(events[selected].route.points, '#d3ff44', 4 * k);
+    ext.drawAtlas({ ctx, xy, w, h, line, dot, p, scale });
+    ctx.restore();
+    return;
   } else if (race) {
     let q = race.e.route;
     line(q.points, '#3ef5ed', 3);
     dot(along(q, targetDistance()), 5, '#e1ff54');
     for (let a of rivals) if (!a.done) dot(a, 3, '#ff6795');
   } else if (gps) line([p, ...navPath], '#daff4c', 3);
-  if (!race || !small)
-    for (let e of events) {
-      let q = e.start;
-      dot(q, small ? 3 : 6, lockReason(e) ? '#80879d' : e.boss ? '#ff537d' : '#49fcff');
-      if (!small) {
-        let [x, y] = xy(q);
-        mapHits.push({ x, y, id: e.id });
-      }
-    }
-  if (!small) dot(events[selected].start, 8, '#e5ff3b');
+  if (!race)
+    for (let e of events) dot(e.start, 3, lockReason(e) ? '#80879d' : e.boss ? '#ff537d' : '#49fcff');
   if (!race && ext.map) ext.map(dot, ctx, xy, small);
+  if (small && !race) ext.localMap?.(dot, ctx, xy);
   dot(home, small ? 4 : 5, 'white');
   dot(workshop, 4, '#71ff76');
   for (let c of cops) dot(c, 4, clock % 1 > 0.5 ? '#ff4b69' : '#687eff');
@@ -871,10 +800,6 @@ function drawMap(small) {
     ctx.textBaseline = 'middle';
     ctx.fillText('N', x, y);
     ctx.textBaseline = 'alphabetic';
-  }
-  if (key) {
-    mapLabels(ctx, xy, w);
-    mapLegend(ctx, w, h);
   }
 }
 function write(id, html) {
@@ -1213,16 +1138,6 @@ setVehicle(profile.car);
 place(home);
 refresh();
 requestAnimationFrame(loop);
-
-document.addEventListener('pointermove', (e) => {
-  let el = e.target;
-  if (el.id !== 'mapCanvas') return;
-  let b = el.getBoundingClientRect(),
-    hit = mapHits.find((m) => Math.hypot(e.clientX - b.left - m.x, e.clientY - b.top - m.y) < 14),
-    ev = hit && events.find((v) => v.id === hit.id);
-  el.title = ev ? ev.name : '';
-  el.style.cursor = ev ? 'pointer' : 'default';
-});
 
 function standardPad(g) {
   if (g.mapping === 'standard') return g;

@@ -2,6 +2,14 @@
 
 Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
 
+## City map and night markets
+
+Press **M** for the city map. Choose **Races**, **Places** or **Markets**. Pick a destination from the list or tap a marker. Use the mouse wheel or + and − to zoom, drag to pan, **Me** to center on your position and **All** to see both islands and the mainland. Tap an unmarked road and choose **Set GPS** to route to your own pin. List distances are straight-line estimates.
+
+For a short trip, pick **Markets → Pulse Alley → Set GPS**. Slow to a stop beneath the lanterns to collect a stamp. The first seven distinct markets pay $750 and 15 REP apiece. The eighth pays $10,000 and 100 REP. Stamps persist in your career. Market stalls are scenery and the activity is collecting stamps.
+
+Midtown and the waterfront have additional commuter loops, sidewalk crowds and roadside stalls. Crowd draw distance follows graphics quality. Traffic density follows the traffic setting and vehicles near race courses are filtered during events.
+
 ## Try a five-minute session
 
 1. Choose **Quick play → Your character** to set your name, complexion, outfit, hair and accessories.
@@ -13,7 +21,7 @@ Built on the published V13 island and Midtown edition. Open **index.html** in a 
 
 New careers own the Kairo and custom slot. Existing saves retain the cars they own. Use **Sandbox** for instant access to every car. Saves use local browser storage. A standalone file, a local server and the published website may have separate saves. Keep the same browser and location to continue a career.
 
-Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **Race map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
+Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **City map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
 
 ## Pick a session
 
@@ -73,7 +81,7 @@ Your browser saves progress on this site. On first launch, Afterglow copies Midn
 | Shift down / up in a drag or manual free roam | Q / E | LB / RB |
 | Camera | C | Y |
 | Interact at a marker | Enter | B |
-| Race map | M | D-pad up |
+| City map | M | D-pad up |
 | City guide | T | View / Select |
 | Accept a rival invitation | J | D-pad right |
 | Skip a race intro or finish | Enter | B |
@@ -104,3 +112,5 @@ Run `node tests/smoke.cjs` from the project root for a headless simulation of al
 Run `python tests/lifestyle.py` to check character changes, casino outcomes, property decor, shopping, manual driving and Quick play. Run `python tests/pair.py` to check invitations and a synchronized course selection across two tabs. It substitutes a local browser channel for WebRTC, so NAT traversal and internet connectivity still require testing on separate devices.
 
 Run `python standalone.py` to rebuild the standalone HTML in the parent folder. The optional streaming player and remote multiplayer require a network connection.
+
+Run `python tests/city.py` for city map navigation, phone layout, custom pins, traffic, market rewards and race entry.
