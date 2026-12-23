@@ -14,6 +14,11 @@
   const jobs = [
     ['delivery', 'Late dinner', 'Deliver ramen in under 70 seconds.'],
     ['taxi', 'Night cab', 'Give a passenger a clean ride to the club.'],
+    [
+      'getaway',
+      'Getaway driver',
+      'Collect the passenger, reach Iron Yard, lose the police and stop at Aero Strip.',
+    ],
     ['tour', 'Coast courier', 'Make all five stops for a $10,000 payout.'],
   ];
   const jobGroup = (list) =>

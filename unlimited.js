@@ -510,15 +510,6 @@
   ext.relaxed = () => profile.calm && ext.streetOnly();
   ext.economy = (dt, d) => {
     const speed = abs(player.v);
-    if (profile.autoQuality && profile.quality > 0) {
-      lag = clamp(lag + (dt > 0.043 ? dt : -dt * 0.65), 0, 6);
-      if (lag >= 6) {
-        profile.quality--;
-        resize();
-        lag = 0;
-        toast('Graphics adjusted • ' + qualities[profile.quality]);
-      }
-    }
     if (!d.shops?.length) return;
     d.businessMeters = (d.businessMeters || 0) + speed * dt;
     if (d.businessMeters >= 1000) {
@@ -532,6 +523,15 @@
   const tick = ext.tick;
   ext.tick = (dt) => {
     tick(dt);
+    if (state === 'drive' && profile.autoQuality && profile.quality > 0) {
+      lag = clamp(lag + (dt > 0.043 ? dt : -dt * 0.65), 0, 6);
+      if (lag >= 6) {
+        profile.quality--;
+        resize();
+        lag = 0;
+        toast('Graphics adjusted • ' + qualities[profile.quality]);
+      }
+    }
     if ($('mirror16') && driver.visible && room) driver.visible = false;
     for (let h of hosts) {
       h.tag.visible = state === 'drive' && !race && dist(driverPos(), h) < 29;

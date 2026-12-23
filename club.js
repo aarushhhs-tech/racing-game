@@ -215,7 +215,14 @@
     service = 0;
   const oldKey = ext.key;
   ext.key = (code) => {
-    if (state === 'drive' && code === 'KeyY' && challenger && !race && !police.heat && !ext.activeJob()) {
+    if (
+      state === 'drive' &&
+      (code === 'KeyY' || (gamepadActive && code === 'KeyJ')) &&
+      challenger &&
+      !race &&
+      !police.heat &&
+      !ext.activeJob()
+    ) {
       const a = challenger;
       challenger = null;
       const pts = [];
@@ -257,7 +264,7 @@
           abs(delta(player.yaw - a.yaw)) < 0.65 &&
           signals.some((s) => dist(s, a) < 13 && lightState(s.i, s.j, s.axis) === 0),
       );
-    if (challenger) return 'Y • Challenge this driver';
+    if (challenger) return (gamepadActive ? 'D-pad right' : 'Y') + ' • Challenge this driver';
     if (abs(player.x + 1930) < 69 && abs(player.z - 200) < 16) return 'Roadworks • Merge around the barrier';
     return '';
   };

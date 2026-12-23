@@ -344,7 +344,10 @@
     if (!profile.sound) near = 0;
     bass(inCar ? 0.032 + r * 0.058 : 0, clamp(player.rpm * (c === 1 ? 0.022 : c / 240), 35, 430));
     turbo(inCar && [0, 1, 3, 6, 7].includes(e) ? 0.028 * r * r : 0, 270 + r * (e === 7 ? 750 : 1430));
-    tires(inCar && s > 8 ? abs(player.drift) * 0.086 : 0, 645 + sin(clock * 29) * 62 + s * 3);
+    tires(
+      inCar && player.burnout ? 0.058 : inCar && s > 8 ? abs(player.drift) * 0.086 : 0,
+      645 + sin(clock * 29) * 62 + s * 3,
+    );
     roads(on ? 0.032 + 0.045 * clamp(s / 50, 0, 1) : 0, 157 + sin(clock * 1.8) * 68);
     talk(on ? 0.032 * max(near, crowd) + 0.19 * clamp(cheer - clock, 0, 1) : 0, 840 + sin(clock * 13) * 241);
     wind(on && foot ? 0.024 : 0, 390);
