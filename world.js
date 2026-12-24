@@ -555,7 +555,18 @@ function building(x, z, w, l, h, id) {
   let warm = id === 1 || id === 2,
     accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
   footprints.push([x, z, w, l, h + 3]);
-  if (typeof kitLot === 'function' && kitLot(x, z, w, l, h, d)) return;
+  if (typeof kitLot === 'function' && kitLot(x, z, w, l, h, d)) {
+    if (d === 1) {
+      districtStyle(x,z,w,l,h,d,accent);
+      const i=abs(round(z/70))%4, side=x<-350?1:-1;
+      const colors=['#ff4ba1','#53f7ff','#db8dff','#ffcf61'];
+      const dx=x+side*(w/2+.55);
+      sign(dx,8,z,side*PI/2,15,3.4,['KAI   /   夜','SORA  24H','LUMA  CLUB','YUME   /   夢'][i],'#170d29',colors[i]);
+      batch(dx,5.9,z,.28,.14,15.6,parseInt(colors[i].slice(1),16));
+    }
+    if (d===0 && h>30) batch(x,h+.45,z,w,.28,l,0x49baff);
+    return;
+  }
   batch(x, 0.08, z, w + 3.8, 0.27, l + 3.8, 0x272439);
 
 

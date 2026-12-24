@@ -52,6 +52,14 @@ for (const filename of [
 }
 
 vm.runInContext(`
+  const tones=new Set();
+  for(const [x,z] of localLight){
+    scene.fog.color.set(0x262457);scene.fog.density=.0023;
+    const water=regionalLight(x,z,0);
+    assert.ok(water>0 && water<1 && scene.fog.density>0);
+    tones.add(scene.fog.color.getHex());
+  }
+  assert.equal(tones.size,localLight.length);
   assert.equal(new Set(trafficModels.map(m=>m.userData.variant)).size,5);
   assert.equal(kitQueue.size,0);
   for(const prefix of ['s:building','s:tree','i:building','c:building','road-','sign-highway','Pine_50','Rock_','construction-']){

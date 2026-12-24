@@ -88,10 +88,10 @@ const skyDome = mesh(
   new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { haze: { value: 0 }, sun: { value: 0 }, morning: { value: 0 }, seconds: { value: 0 } },
+    uniforms: { horizon: {value:new T.Color(0x262457)}, haze: { value: 0 }, sun: { value: 0 }, morning: { value: 0 }, seconds: { value: 0 } },
     vertexShader:
       'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 dir; uniform float haze,sun,morning,seconds;void main(){
+    fragmentShader: `varying vec3 dir; uniform vec3 horizon; uniform float haze,sun,morning,seconds;void main(){
  vec3 d=normalize(dir);float h=smoothstep(-.08,.53,d.y);
  vec3 col=mix(vec3(.085,.039,.235),vec3(.0008,.002,.023),h);
  float m=distance(d,normalize(vec3(-.08,.255,-1.)));
@@ -103,6 +103,7 @@ const skyDome = mesh(
  col=mix(col,dawn,sun)+vec3(.034,.025,.064)*smoothstep(.6,2.,clouds)*(1.-h);
  float sd=distance(d,normalize(vec3(.23,.17,-1.)));
  col+=sun*(vec3(1.,.84,.56)*(1.-smoothstep(.028,.031,sd))+vec3(.65,.32,.14)*exp(-sd*9.));
+ col=mix(col,horizon,(1.-h)*.65);
  gl_FragColor=vec4(mix(col,vec3(.14,.15,.24),haze),1.);}`,
   }),
 );
@@ -266,6 +267,35 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 const dawnColor = new T.Color(0x8eb4e7);
+// Spatial fades are reversible, so replays and teleports get the same colors as free roam.
+// center x/z, half extents, fade distance, horizon, rim light, key light, mist and wetness
+const localLight = [
+  [0,0,255,410,95,0x173e71,0x37bfff,0xc1dcff,.92,.20],
+  [-367,0,70,402,70,0x601452,0xff228e,0x65edff,1.14,.69],
+  [390,0,90,407,80,0x693325,0xff7830,0xffcf90,1.21,.29],
+  [0,755,550,125,130,0x126677,0x26f5d7,0xffecd4,.78,.32],
+  [0,-1040,620,340,180,0x435979,0x84bafb,0xc3e1ff,1.35,.38],
+  [1730,50,200,310,180,0x354968,0x85b7ec,0xcbeeff,1.28,.35],
+  [-1510,-580,550,390,170,0x2c5357,0x74ccd3,0xbedbff,1.26,.32],
+  [-1440,420,580,410,170,0x744657,0xff9d59,0xffd5a0,.91,.14],
+  [0,2320,530,90,130,0x673c53,0xff9c5b,0xffdaa8,.93,.16],
+  [-1670,1680,590,425,120,0x253551,0xff4d36,0xffffff,.72,.11],
+];
+function regionalLight(x,z,day) {
+  let wetness=.26;
+  for (const [cx,cz,w,l,margin,fog,rim,key,density,water] of localLight) {
+    const distance=Math.max(Math.abs(x-cx)-w,Math.abs(z-cz)-l,0);
+    if (distance>=margin) continue;
+    const t=1-distance/margin, a=t*t*(3-2*t);
+    scene.fog.color.lerp(tempColor.set(fog),a*(.84-.51*day));
+    scene.fog.density*=1+(density-1)*a;
+    keyLight.color.lerp(tempColor.set(key),a*.56);
+    edgeLight.color.lerp(tempColor.set(rim),a*.91);
+    wetness+=(water-wetness)*a;
+  }
+  skyDome.material.uniforms.horizon.value.copy(scene.fog.color);
+  return wetness;
+}
 function render(viewCar, blur = 0) {
   const w = profile.weather,
     q = profile.quality;
@@ -303,10 +333,11 @@ function render(viewCar, blur = 0) {
   keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffcf98), day);
   edgeLight.intensity = .92-.63*day;
   edgeLight.color.set(0xc385cb).lerp(tempColor.set(0xffe3be),day);
+  const pavement=regionalLight(viewCar.position.x,viewCar.position.z,day);
   const u = wet.uniforms;
   u.daylight.value = day*(.55+.45*direct);
   u.headPower.value = profile.lightsOff ? 0 : 1-day*.68;
-  u.wetness.value = [.26,.69,.9,.46][w];
+  u.wetness.value = [pavement,Math.max(.69,pavement),.9,.46][w];
   u.stopGlow.value = (player.brake ? 1 : .19)*(.28+.72*u.wetness.value);
   u.time.value = worldTime;
   u.density.value = scene.fog.density;
