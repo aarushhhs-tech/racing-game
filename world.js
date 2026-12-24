@@ -1,5 +1,6 @@
 const footprints = [];
 // Countryside features. They live up here so driving, scenery and the race map share them.
+
 const hills = [],
   lakes = [],
   forests = [];
@@ -170,6 +171,7 @@ function batch(x, y, z, w, h, l, color, ry = 0, mat = unlit, rx = 0, rz = 0, sol
   batches.get(key).items.push([dummy.matrix.clone(), new T.Color(color), assemblingPost]);
 }
 function flushWorld() {
+  if (typeof flushKit === 'function') flushKit();
   for (let { mat, items } of batches.values()) {
     let inst = new T.InstancedMesh(cubeGeo, mat, items.length);
     items.forEach(([m, c, post], i) => {
@@ -538,12 +540,25 @@ function furnishCurbs() {
     }
   }
 }
+// New York style wooden water tower: steel legs, a round banded tank and a pointed roof.
+function waterTower(x, y, z) {
+  for (const a of [-0.9, 0.9]) for (const b of [-0.9, 0.9]) batch(x + a, y + 1.3, z + b, 0.18, 2.6, 0.18, 0x2a2d3d);
+  // Two crossed boxes read as an eight-sided tank.
+  for (const turn of [0, PI / 4]) {
+    batch(x, y + 4.3, z, 2.4, 3.4, 2.4, 0x8a5a3c, turn);
+    for (const band of [3.2, 4.3, 5.4]) batch(x, y + band, z, 2.5, 0.12, 2.5, 0x33262a, turn);
+    [2.7, 1.9, 1.1, 0.4].forEach((s, i) => batch(x, y + 6.15 + i * 0.32, z, s, 0.32, s, 0x4a3a40, turn));
+  }
+}
 function building(x, z, w, l, h, id) {
   const d = avenue(x, z);
   let warm = id === 1 || id === 2,
     accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
   footprints.push([x, z, w, l, h + 3]);
+  if (typeof kitLot === 'function' && kitLot(x, z, w, l, h, d)) return;
   batch(x, 0.08, z, w + 3.8, 0.27, l + 3.8, 0x272439);
+
+
   batch(x, h / 2 + 1, z, w, h, l, [0xc4e4ff, 0xffc9a8, 0x9fc4b4, 0xffedb0, 0xffffff][d], 0, facades[abs(round(x * 3 + z)) % 7]);
   accent = [0x00f7fa, 0xff4f6d, 0x33d1a0, 0xffd23f, 0xf4f1ff][d];
   batch(x, 2.75, z, w + 0.45, 5.5, l + 0.45, 0x0c1027);
@@ -614,8 +629,7 @@ function detailBuilding(x, z, w, l, h, warm, accent) {
     batch(x + s * w * 0.38, h + 2.2, z + s * l * 0.3, 1.2, 0.12, 0.9, 0x22263d);
   }
   if (v % 3 === 0) {
-    batch(x - w * 0.36, h + 2.9, z + l * 0.34, 2.2, 2.4, 2.2, 0x74503f);
-    batch(x - w * 0.36, h + 4.2, z + l * 0.34, 2.5, 0.25, 2.5, 0x3b2c30);
+    waterTower(x - w * 0.3, h + 1, z + l * 0.28);
   }
   // Lit shopfronts with awnings along the pavement.
   for (let s of [-1, 1])
@@ -721,7 +735,7 @@ function docks() {
   for (let j = -3; j < 3; j++) {
     let z = j * 140 + 70;
     batch(350, 0.1, z, 117, 0.26, 117, 0x302d38);
-    batch(328, 7, z - 23, 65, 14, 61, 0x18253a);
+    if (!(typeof kitLot === 'function' && kitLot(328,z-23,65,61,17+(j+3)%3*3,2))) batch(328, 7, z - 23, 65, 14, 61, 0x18253a);
     for (let k = 0; k < 7; k++) {
       batch(298 + k * 9.9, 6, z + 7.7, 8, 9, 0.3, 0x414252);
       batch(298 + k * 9.9, 11.2, z + 8, 7.9, 0.18, 0.38, 0xffbb51);
@@ -1242,6 +1256,16 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
         const h = 4 + rng() * 5,
           yaw = -e.heading;
         footprints.push([x, z, 11, 11]);
+        if (typeof kitLot === 'function' && window.KIT) {
+          const name = kitNames('s:building')[floor(rng()*kitNames('s:building').length)];
+          kitPlace(name,x,z,11,h+2,11,(yaw+side*PI/2)*2/PI,0xffebd7);
+          registerSolid(x,h/2,z,10,h,11,yaw);
+          const u = cos(e.heading)*side, v = sin(e.heading)*side;
+          kitPlace('s:tree-small',x-u*6-v*5,z-v*6+u*5,3,4+rng()*3,3,0,0xffffff);
+          batch(x-u*10,0.12,z-v*10,10,0.12,3,0x686577,yaw);
+          rng();
+          continue;
+        }
         batch(x, h / 2, z, 10, h, 11, [0xd9774f, 0xe0c068, 0x6aa0c8, 0xb873b0][floor(rng() * 4)], yaw);
         const style = floor(rng() * 3),
           roof = [0x4a2838, 0x8a3b32, 0x2f4a6a, 0x3d5a3a][floor(rng() * 4)];
@@ -1352,6 +1376,8 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
             continue;
           }
           add(x, 0, z, w + 5, 0.3, l + 5, 0x34364a);
+          const tall = core > 0.2 && r < 0.7;
+          if (typeof kitLot === 'function' && kitLot(x, z, w, l, tall ? 45 + rng() * 80 + core * 110 : 13 + rng() * 16, 0)) continue;
           if (core > 0.35 && r < 0.4) {
             let y = 0;
             for (let [f, part] of [[1, 0.5], [0.74, 0.3], [0.48, 0.2]]) {
@@ -1415,6 +1441,11 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
       h = 5 + rng() * 9;
     if (!fits(x, z, 13, 13)) continue;
     footprints.push([x, z, 13, 13]);
+    if (typeof kitLot === 'function' && kitLot(x,z,13,13,h,3)) {
+
+      rng();
+      continue;
+    }
     add(x, 0, z, 13, h, 13, tone([0x7a3b32, 0x8f5a43, 0x57506c, 0xa8765a]));
     add(x, h, z, 14, 1, 14, 0x2a2230);
     add(x, 1.5, z - 6.6, 2.4, 2.4, 0.2, 0xffd58a);
