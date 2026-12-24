@@ -112,6 +112,7 @@ function renderWeather() {
   let amount = profile.weather === 2 ? 2600 : profile.weather === 1 ? 670 : 0;
   if (abs(cam.position.x + 560) < 15 && abs(cam.position.z) > 52 && abs(cam.position.z) < 367) amount = 0;
   if (cam.position.y < 0 && cam.position.x > 672) amount = 0;
+  if(ext.cover?.(cam.position)) amount=0;
   rain.visible = !!amount;
   if (!amount) return;
   if (!profile.quality) amount *= 0.5;

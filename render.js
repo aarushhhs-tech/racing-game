@@ -365,10 +365,15 @@ function render(viewCar, blur = 0) {
   edgeLight.intensity = .92-.63*day;
   edgeLight.color.set(0xc385cb).lerp(tempColor.set(0xffe3be),day);
   const pavement=regionalLight(viewCar.position.x,viewCar.position.z,day);
+  const sheltered=ext.cover?.(viewCar.position);
+  ext.shade=approach(ext.shade||0,sheltered?1:0,6,min(.1,player.frameTime||.016));
+  skylight.intensity*=1-.46*ext.shade;
+  keyLight.intensity*=1-.78*ext.shade;
+  edgeLight.intensity+=.44*ext.shade;
   ext.environment?.(viewCar.position,day);
   const u = wet.uniforms;
   u.daylight.value = day*(.55+.45*direct);
-  u.headPower.value = profile.lightsOff ? 0 : 1-day*.68;
+  u.headPower.value = profile.lightsOff ? 0 : 1-day*.68+ext.shade*.74;
   u.wetness.value = [pavement,Math.max(.69,pavement),.9,.46][w];
   u.stopGlow.value = (player.brake ? 1 : .19)*(.28+.72*u.wetness.value);
   u.time.value = worldTime;

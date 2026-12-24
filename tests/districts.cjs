@@ -44,7 +44,7 @@ for (const filename of [
   'game.js',
   'assets/traffic.js', 'life.js',
   'effects.js',
-  ...(process.argv.includes('--impacts') ? ['district.js','assets/people.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
+  ...(process.argv.includes('--impacts') ? ['district.js','assets/people.js','social.js','life2.js','city.js','west.js','street.js','assets/workshop.js','nightfall.js','tests/impacts.js'] : ['tests/simulation.js']),
 ]) {
   if(filename==="street.js")vm.runInContext("ext.sheets={}",context);
   if(filename==='world.js')vm.runInContext('const KIT=window.KIT; const kitOriginal=kitPlace;kitPlace=(n,...args)=>{counts[n]=(counts[n]||0)+1;kitOriginal(n,...args)}',context);
@@ -52,6 +52,12 @@ for (const filename of [
 }
 
 vm.runInContext(`
+  if(ext.tunnelRoads) {
+    console.log('Tunnel segments',ext.tunnelRoads.length);
+    assert.ok(ext.tunnelRoads.length>10);
+    for(const e of ext.tunnelRoads)assert.ok(ext.cover(e.a));
+    assert.ok(!ext.cover(home));
+  }
   const tones=new Set();
   for(const [x,z] of localLight){
     scene.fog.color.set(0x262457);scene.fog.density=.0023;
