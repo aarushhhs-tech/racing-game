@@ -123,10 +123,12 @@ function initLife() {
           }
           if (!post) continue;
           const length = dist(post, head);
+          post.fixture = startPost(post.x,post.y || 0,post.z);
           batch(post.x, 0.42, post.z, 0.4, 0.84, 0.4, 0x28324b);
           batch(post.x, 3.6, post.z, 0.18, 7.2, 0.18, 0x576582);
           batch((head.x + post.x) / 2, 7.14, (head.z + post.z) / 2, length + 0.2, 0.23, 0.23, 0x67748e, -dir);
           batch(head.x, 6.14, head.z, 0.88, 2.04, 0.52, 0x101322, -dir);
+          assemblingPost = null;
           const dx = sin(dir),
             dz = -cos(dir);
           signals.push({ x: head.x + 0.29 * dx, z: head.z + 0.29 * dz, i, j, s, axis, post, dx, dz });
@@ -151,8 +153,10 @@ function initLife() {
         let p = along(e.route, 17 + j * 1.45, s * (e.d === 1 ? 5.3 : 10.12));
         citizens.push({ ...p, fan: true, phase: rand() * TAU, coat: pick(neon) });
         if (j % 4 === 0) {
+          startPost(p.x,0,p.z);
           batch(p.x, 2.9, p.z, 0.09, 5.8, 0.09, 0xbcb7d2);
           batch(p.x, 4.4, p.z, 0.78, 2.5, 0.11, s > 0 ? 0xfa176e : 0x00f3f5, -p.yaw);
+          assemblingPost = null;
         }
       }
   }
@@ -255,7 +259,40 @@ const trafficModels = Array.from({ length: 14 }, (_, i) => {
   c.visible = false;
   return c;
 });
+// Offset route followers after their AI step. Parked cars stay where they land.
+function slideVehicle(a, dt, routed = false) {
+  const k = a.kick;
+  if (!k) return;
+  const x = a.x, z = a.z, yaw = a.yaw;
+  k.age += dt;
+  const settle = routed && k.age > 1 && dist(player,a) > 6 ? Math.exp(-2*dt) : 1;
+  a.x += (k.x + k.vx * dt) * settle;
+  a.z += (k.z + k.vz * dt) * settle;
+  a.yaw += (k.angle + k.spin * dt) * settle;
+  const wall = obstruction(a.x,a.z,a.y,1);
+  if (wall) {
+    a.x += wall.nx * wall.depth;
+    a.z += wall.nz * wall.depth;
+    const vn = min(0,k.vx*wall.nx + k.vz*wall.nz);
+    k.vx -= 1.25*vn*wall.nx;
+    k.vz -= 1.25*vn*wall.nz;
+  }
+  if (routed) { k.x = a.x-x; k.z = a.z-z; k.angle = delta(a.yaw-yaw); }
+  const decay = Math.exp(-2.45*dt);
+  k.vx *= decay; k.vz *= decay; k.spin *= decay;
+  a.roll = 0.11 * sin(k.age*14) * Math.exp(-2.45*k.age);
+  if (k.age > 3 && (!routed || abs(k.x)+abs(k.z)+abs(k.angle)<0.03)) {
+    a.kick = null; a.roll = 0;
+  }
+}
 function simulateTraffic(dt) {
+  for (const a of worldCars) {
+    if (!a.kick && dist(a,player)>8) { a.hit=false; continue; }
+    slideVehicle(a,dt);
+    if (!foot && !explosion) vehicleContact(a,dt,true);
+    pose(a.car,a,dt);
+  }
+  ext.highwayContact?.(dt);
   let p = player;
   for (let k = 0; k < traffic.length; k++) {
     let a = traffic[k];
@@ -274,10 +311,12 @@ function simulateTraffic(dt) {
       continue;
     }
     if (a.destroyed > 0) {
+      slideVehicle(a,dt);
+      if (!a.ghost && !foot && !explosion && dist(player,a)<6.5) separateCars(a,true);
       a.destroyed -= dt;
       if (a.destroyed <= 0) {
         a.s = (a.s + 125) % a.path.length;
-        a.damage = 0;
+        a.damage = 0; a.kick = null; a.roll = 0; a.hit = false;
       }
       continue;
     }
@@ -311,12 +350,54 @@ function simulateTraffic(dt) {
     a.v = clamp(desired, max(0, a.v - dt * 8), a.v + dt * 3.9);
     a.s = (a.s + min(max(room, 0), a.v * dt)) % a.path.length;
     moveTraffic(a);
-    if (!a.ghost && !foot) vehicleContact(a, dt);
+    slideVehicle(a,dt,true);
+    if (!a.ghost && !foot && !explosion) vehicleContact(a,dt);
     if (explosion) return;
   }
 }
-function vehicleContact(a, dt) {
-  if (abs(player.y - a.y) > 3 || a.done || a.destroyed > 0) return;
+// Separating axes for both oriented bodies. Damage cooldown never disables contact.
+function separateCars(a, freeBody) {
+  const dx = a.x-player.x, dz = a.z-player.z;
+  const px = sin(player.yaw), pz = -cos(player.yaw), ax = sin(a.yaw), az = -cos(a.yaw);
+  const h = car.userData, b = a.car?.userData;
+  const len = (h.hull[1]-h.hull[2])/2+h.hullRadius;
+  const lenB = b?.hull ? (b.hull[1]-b.hull[2])/2+b.hullRadius : 2.14;
+  let depth = Infinity, nx, nz;
+  for (const [x,z] of [[px,pz],[-pz,px],[ax,az],[-az,ax]]) {
+    const d = dx*x+dz*z;
+    const overlap = len*abs(px*x+pz*z)+h.hullRadius*abs(px*z-pz*x)
+      + lenB*abs(ax*x+az*z)+(b?.hullRadius || 0.96)*abs(ax*z-az*x)-abs(d);
+    if (overlap <= 0) return false;
+    if (overlap < depth) {
+      depth = overlap; nx = d < 0 ? -x : x; nz = d < 0 ? -z : z;
+    }
+  }
+  const k = a.kick ??= {x:0,z:0,angle:0,vx:0,vz:0,spin:0,age:0};
+  const push = depth*0.76;
+  const shift = obstruction(a.x+nx*push,a.z+nz*push,a.y,1) ? 0 : push;
+  a.x += nx*shift; a.z += nz*shift;
+  if (!freeBody) { k.x += nx*shift; k.z += nz*shift; }
+  player.x -= nx*(depth-shift); player.z -= nz*(depth-shift);
+  const pv = px*nx+pz*nz, av = ax*nx+az*nz;
+  const closing = player.v*pv-(a.v || 0)*av-k.vx*nx-k.vz*nz;
+  if (closing > 0) {
+    const impulse = min(34,closing*0.6);
+    k.vx += nx*impulse; k.vz += nz*impulse;
+    k.spin = clamp(k.spin+impulse*clamp((dx*nz-dz*nx)*0.12,-0.24,0.24),-5,5);
+    k.age = 0;
+    player.v = clamp(player.v - pv*closing*0.46, min(-3,player.v), max(3,player.v));
+    if (!freeBody) a.v = max(0,(a.v || 0)+av*impulse*0.35);
+    if (!a.hit && !(a.destroyed > 0) && closing > 4) {
+      impact(closing,a);
+      if (!race && closing > 18 && !explosion) addHeat(1);
+    }
+  }
+  a.hit = true;
+  a.close = false;
+  return true;
+}
+function vehicleContact(a, dt, freeBody = false) {
+  if (abs(player.y - a.y) > 1.65 || a.done || a.destroyed > 0) return;
   const dx = a.x - player.x,
     dz = a.z - player.z;
   if (abs(dx) + abs(dz) > 28) {
@@ -328,19 +409,8 @@ function vehicleContact(a, dt) {
     side = abs(dx * cos(player.yaw) + dz * sin(player.yaw));
   let gap = hypot(dx, dz);
   if (gap > 5) a.hit = false;
-  if (gap < 3.28 && side < 2.12 && !a.hit && abs(player.v) > 2 && !hitWait) {
-    a.hit = true;
-    a.close = false;
-    let speed = hypot(
-      sin(player.yaw) * player.v - sin(a.yaw) * a.v,
-      cos(player.yaw) * player.v - cos(a.yaw) * a.v,
-    );
-    impact(max(8, speed), a);
-    player.v *= 0.52;
-    a.v *= 0.62;
-    if (!race && speed > 18) addHeat(1);
-    return;
-  }
+  if (gap < 6.5 && separateCars(a,freeBody)) return;
+  if (freeBody) return;
   if (player.v > 13 && !a.hit) {
     if (ahead > 3 && ahead < 23 && side < 2.6 && cos(a.yaw - player.yaw) > 0.8) refill(dt * 0.5, 'Drafting');
     if (ahead > 0 && ahead < 6 && side > 2.1 && side < 4.6) a.close = true;
@@ -392,6 +462,9 @@ function pursuit(dt) {
   }
   let nearest = Infinity;
   for (let c of cops) {
+    slideVehicle(c,dt);
+    if (dist(c,player)<6.5) vehicleContact(c,dt,true);
+    if (explosion) return;
     let d = dist(c, player);
     nearest = min(nearest, d);
     let target = player;
@@ -409,7 +482,7 @@ function pursuit(dt) {
     let desired = angleTo(c, target);
     c.yaw += clamp(delta(desired - c.yaw), -dt * 4, dt * 4);
     let speed = min(34 + p.heat * 3, v * 0.85 + 9 + max(0, d - 16) * 0.19);
-    c.v = approach(c.v, d < 4 ? 0 : speed, 2.9, dt);
+    c.v = approach(c.v, d < 5.8 ? 0 : speed, 2.9, dt);
     const oldX = c.x,
       oldZ = c.z;
     c.x += dt * c.v * sin(c.yaw);
@@ -500,17 +573,56 @@ const searchlights = [
 const tumble = new T.Matrix4(),
   part = new T.Matrix4();
 // How hard the car is hitting something at (x, z), or 0 for a miss.
-function carHit(x, z) {
-  if (
-    state !== 'drive' ||
-    race?.t < 0 ||
-    foot ||
-    abs(player.y) > 1.5 ||
-    abs(player.v) < 3 ||
-    hypot(x - player.x, z - player.z) > 2.2
-  )
-    return 0;
-  return abs(player.v);
+// Sweep the car footprint over the last rendered frame, including reverse motion.
+function carHit(x,z,y=0,r=0.3) {
+  if (state !== 'drive' || race?.t < 0 || foot || explosion ||
+      abs(player.y-y)>1.45 || abs(player.v)<1.4) return 0;
+  const dx=x-player.x,dz=z-player.z;
+  if (abs(dx)+abs(dz)>20) return 0;
+  const h=car.userData, c=cos(player.yaw), s=sin(player.yaw);
+  const along=dx*s-dz*c, across=dx*c+dz*s;
+  const travel=clamp(player.v*(player.frameTime || 0),-10,10);
+  const side=travel*sin(player.drift || 0);
+  const t=clamp(-along/(travel || 0.001),0,1);
+  return abs(across-side*t)<h.hullRadius+r &&
+    along > h.hull[2]-h.hullRadius-r-max(0,travel) &&
+    along < h.hull[1]+h.hullRadius+r-min(0,travel) ? abs(player.v) : 0;
+}
+const fallAxis = new V(), fallRoot = new T.Matrix4();
+function updatePosts(view) {
+  for (const p of breakawayPosts) {
+    if (!p.fall) {
+      if (abs(p.x-player.x)+abs(p.z-player.z)>20) continue;
+      const speed=carHit(p.x,p.z,p.y,0.2);
+      if (speed<3) continue;
+      const dir=player.yaw-(player.drift||0)+(player.v<0?PI:0);
+      p.fall={at:worldTime,dx:sin(dir),dz:-cos(dir),speed:min(speed,48)};
+      player.v*=0.91;
+      shake=max(shake,min(0.5,speed*0.012));
+      rupture(p,false);
+      for (const o of p.extras) o.visible=false;
+    }
+    const k=p.fall, t=worldTime-k.at;
+    const reset=t>18 && dist(p,view)>38 && dist(p,player)>22;
+    if (k.still && !reset) continue;
+    const flight=0.35+k.speed*0.016;
+    const slide=k.speed*0.26*(1-Math.exp(-2.6*t));
+    const rise=9*t*max(0,flight-t);
+    const tilt=min(1,t/flight)*PI/2;
+    fallAxis.set(k.dz,0,-k.dx);
+    tumble.makeRotationAxis(fallAxis,tilt);
+    tumble.setPosition(p.x+slide*k.dx,p.y+rise+0.16*sin(tilt),p.z+slide*k.dz);
+    tumble.multiply(fallRoot.makeTranslation(-p.x,-p.y,-p.z));
+    for (const {mesh,i,m} of p.parts) {
+      mesh.setMatrixAt(i,reset ? m : part.multiplyMatrices(tumble,m));
+      mesh.instanceMatrix.needsUpdate=true;
+    }
+    k.still=t>3;
+    if (reset) {
+      p.fall=null;
+      for (const o of p.extras) o.visible=true;
+    }
+  }
 }
 function propStep(dt, view) {
   if (!props.length) props = makeProps();
@@ -524,7 +636,7 @@ function propStep(dt, view) {
       a.gone = worldTime + 12;
       a.vx = sin(player.yaw) * player.v * 0.9 + (Math.random() - 0.5) * 8;
       a.vz = -cos(player.yaw) * player.v * 0.9 + (Math.random() - 0.5) * 8;
-      a.vy = 3 + speed * 0.2;
+      a.vy = min(10,3 + speed * 0.2);
       player.v *= 0.96;
       shake = min(0.4, speed * 0.008);
       noise(0.12, 0.2);
@@ -534,6 +646,14 @@ function propStep(dt, view) {
       a.x += a.vx * dt;
       a.y += a.vy * dt;
       a.z += a.vz * dt;
+      const wall = obstruction(a.x,a.z,a.y,0.3,0.45);
+      if (wall) {
+        a.x += wall.depth*wall.nx;
+        a.z += wall.depth*wall.nz;
+        const vn = min(0,a.vx*wall.nx+a.vz*wall.nz);
+        a.vx -= 1.45*vn*wall.nx;
+        a.vz -= 1.45*vn*wall.nz;
+      }
       if (a.y < 0.35) {
         a.y = 0.35;
         a.vy = abs(a.vy) * 0.4;
@@ -617,6 +737,7 @@ function streetLighting(view) {
   pools.count = 0;
   pools.material.opacity = profile.sky === 2 ? 0.045 : 0.24;
   for (const p of roadLights) {
+    if (p.fixture?.fall) continue;
     if (hypot(view.x - p.u, view.z - p.v) > [80, 115, 150][profile.quality] || pools.count >= 96) continue;
     dummy.position.set(p.u, p.y + 0.065, p.v);
     dummy.rotation.set(-PI / 2, 0, 0);
@@ -655,9 +776,11 @@ function animateCity(dt) {
   nightTrain.position.x = ((worldTime * 39 + 580) % 1620) - 760;
   let p = driverPos(),
     view = cam.position;
+  updatePosts(view);
   streetLighting(view);
   lightMesh.count = peopleMesh.count = 0;
   for (let a of signals) {
+    if (a.post.fixture?.fall) continue;
     if ((view.x - a.x) ** 2 + (view.z - a.z) ** 2 > 160 ** 2) continue;
     let active = lightState(a.i, a.j, a.axis);
     for (let i = 0; i < 3; i++) {
@@ -689,9 +812,9 @@ function animateCity(dt) {
       (a) =>
         !a.ghost &&
         dist(a, view) < [86, 128, 163][profile.quality] &&
-        (a.x - view.x) * (lookPoint.x - view.x) + (a.z - view.z) * (lookPoint.z - view.z) > -30,
+        (dist(a,player)<12 || (a.x-view.x)*(lookPoint.x-view.x)+(a.z-view.z)*(lookPoint.z-view.z)>-30),
     )
-    .sort((a, b) => dist(a, view) - dist(b, view));
+    .sort((a, b) => dist(a, player) - dist(b, player));
   let allowed = [6, 10, 14][profile.quality];
   nearby.length=min(nearby.length,allowed);
   // Keep a vehicle's appearance stable while it passes the camera.

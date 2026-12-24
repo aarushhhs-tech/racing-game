@@ -247,7 +247,7 @@
           const yaw =
             (phase < 6 ? ((j % 2 ? -1 : 1) * PI) / 2 : door.s === 1 ? 0 : PI) + (tick > 12 ? PI : 0);
           draw(
-            { phase: j + 0.2, coat: neon[j % neon.length] },
+            ((door.walkers ??= [])[j] ??= { phase: j + 0.2, coat: neon[j % neon.length] }),
             x,
             z,
             0,

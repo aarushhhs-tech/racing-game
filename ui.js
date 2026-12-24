@@ -1167,6 +1167,7 @@ function loop(t) {
   let dt = min(0.09, (t - previousTime) / 1000 || 0.016);
   previousTime = t;
   clock += dt;
+  player.frameTime = dt;
   let input = controls();
   if (state === 'drive') {
     for (let remaining = dt; remaining > 0.000001 && state === 'drive';) {

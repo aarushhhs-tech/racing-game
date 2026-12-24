@@ -151,20 +151,29 @@ function openGround(p, q) {
   return onLand(p.x, p.z);
 }
 
+// Keep a handle to each movable part in the existing static instance batches.
+const breakawayPosts = [];
+let assemblingPost = null;
+function startPost(x,y,z) {
+  assemblingPost = {x,y,z,parts:[],extras:[]};
+  breakawayPosts.push(assemblingPost);
+  return assemblingPost;
+}
 function batch(x, y, z, w, h, l, color, ry = 0, mat = unlit, rx = 0, rz = 0, solid = true) {
-  if (!rx && !rz && solid) registerSolid(x, y, z, w, h, l, ry);
+  if (!assemblingPost && !rx && !rz && solid) registerSolid(x, y, z, w, h, l, ry);
   let key = mat.uuid + '|' + floor(x / 280) + '|' + floor(z / 280);
   if (!batches.has(key)) batches.set(key, { mat, items: [] });
   dummy.position.set(x, y, z);
   dummy.scale.set(w, h, l);
   dummy.rotation.set(rx, ry, rz, 'YXZ');
   dummy.updateMatrix();
-  batches.get(key).items.push([dummy.matrix.clone(), new T.Color(color)]);
+  batches.get(key).items.push([dummy.matrix.clone(), new T.Color(color), assemblingPost]);
 }
 function flushWorld() {
   for (let { mat, items } of batches.values()) {
     let inst = new T.InstancedMesh(cubeGeo, mat, items.length);
-    items.forEach(([m, c], i) => {
+    items.forEach(([m, c, post], i) => {
+      if (post) post.parts.push({mesh:inst,i,m});
       inst.setMatrixAt(i, m);
       inst.setColorAt(i, c);
     });
@@ -461,13 +470,15 @@ function installLamps(){
     const x=a.x-nx*shift,z=a.z-nz*shift,y=q.y,h=a.height;
     if(!vacantCurb(x,z)||roadLights.some(p=>hypot(x-p.x,z-p.z)<12))continue;
     const reach=min(2.9,h*.32),yaw=atan2(nx,nz);
+    const fixture = startPost(x,y,z);
     batch(x,y+.38,z,.38,.76,.38,0x212a42);
     batch(x,y+h/2,z,.14,h,.14,0x556584);
     batch(x+nx*reach/2,y+h,z+nz*reach/2,.16,.17,reach+.15,0x69748f,yaw);
     const u=x+nx*reach,v=z+nz*reach;
     batch(u,y+h,v,.68,.21,1.23,0x212b41,yaw);
     batch(u,y+h-.13,v,.55,.085,1.04,a.hue,yaw);
-    roadLights.push({x,z,y,u:u+nx*1.5,v:v+nz*1.5,hue:a.hue});
+    assemblingPost = null;
+    roadLights.push({fixture,x,z,y,u:u+nx*1.5,v:v+nz*1.5,hue:a.hue});
   }
 }
 function building(x, z, w, l, h, id) {

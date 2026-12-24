@@ -16,8 +16,9 @@
     part(g, dark, 0, 1.3, -0.2, 1.8, 0.6, 2.2);
     part(g, head, 0, 0.75, 2.22, 1.6, 0.2, 0.1);
     part(g, tail, 0, 0.75, -2.22, 1.6, 0.2, 0.1);
+    g.visible = false;
     scene.add(g);
-    cars.push({ g, s, dir, t: (i * 0.37) % 1, v: 18 + (i % 5) * 4 });
+    cars.push({ g, s, dir, cruise:18+(i%5)*4, t: (i * 0.37) % 1, v: 18 + (i % 5) * 4 });
   }
   // Train on a raised track circling downtown.
   const R = 455,
@@ -44,13 +45,16 @@
     tick?.(dt);
     if (state === 'pause') return;
     clock += dt;
-    const p = driverPos();
     train.forEach((g, i) => {
       const a = clock * 0.07 - i * 0.032;
       g.position.set(Math.cos(a) * R, 0, Math.sin(a) * R);
       g.rotation.y = -a;
     });
+  };
+  ext.highwayContact = (dt) => {
+    const p = driverPos();
     for (let c of cars) {
+      c.v = approach(c.v,c.cruise,0.55,dt);
       c.t += (c.v * c.dir * dt) / c.s.len;
       if (c.t > 1 || c.t < 0) {
         // Carry on along a connecting highway segment.
@@ -72,18 +76,13 @@
       c.g.rotation.y = Math.atan2((s.b.x - s.a.x) * c.dir, (s.b.z - s.a.z) * c.dir);
       c.g.visible =
         !race && profile.traffic !== 3 && dist(p, c.g.position) < [145, 255, 420][profile.quality];
-      // Bumping one knocks your speed down.
-      if (
-        c.g.visible &&
-        !foot &&
-        state === 'drive' &&
-        dist(p, c.g.position) < 3.2 &&
-        Math.abs(p.y - c.g.position.y) < 3 &&
-        Math.abs(player.v) > 8
-      ) {
-        impact(Math.abs(player.v) * 0.5, null, true);
-        player.v *= 0.55;
-      }
+      if (!c.g.visible) continue;
+      c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z;
+      c.yaw = PI - c.g.rotation.y;
+      slideVehicle(c,dt,true);
+      if (!foot && !explosion) vehicleContact(c,dt);
+      c.g.position.set(c.x,c.y,c.z);
+      c.g.rotation.y = PI - c.yaw;
     }
   };
 })();

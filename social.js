@@ -29,6 +29,23 @@
       a.role = a.phase < 1.4 ? 'phone' : a.phase < 2.2 ? 'chat' : 'fan';
     }
   }
+  function pedestrianContact(a,x,z) {
+    if (a.down && worldTime-a.down.at>=6) a.down=null;
+    if (a.down) return;
+    const speed=carHit(x,z,a.base||0);
+    if (!speed) return;
+    const yaw=player.yaw-(player.drift||0)+(player.v<0?PI:0);
+    const side=clamp((x-player.x)*cos(yaw)+(z-player.z)*sin(yaw),-1,1);
+    const dir=yaw+side*0.48;
+    const force=min(13,1.5+speed*0.37);
+    a.down={at:worldTime,x,z,vx:sin(dir)*force,vz:-cos(dir)*force,flight:min(1.12,0.34+speed*0.019)};
+    a.dodge=0;
+    a.steps=0;
+    player.v*=0.86;
+    chain.points=0;
+    shake=max(shake,min(0.32,speed*0.009));
+    addHeat(1);
+  }
   function draw(a, x, z, bob, yaw, role, d) {
     if (body.count > 3870 || d < 1.1) return;
     let k = floor(a.phase * 147),
@@ -52,13 +69,20 @@
       ty = a.base || 0,
       down = 0;
     if (a.down) {
-      let age = worldTime - a.down.at,
-        air = min(0.8, age);
-      tx += a.down.vx * air * 0.27;
-      tz += a.down.vz * air * 0.27;
-      ty = 5 * air * (0.8 - air) + 0.17;
-      down = (PI / 2) * min(1, age / 0.38, (4.5 - age) / 0.68);
-      yaw = atan2(a.down.vx, -a.down.vz);
+      const hit = a.down, age = worldTime-hit.at;
+      const air = min(age,hit.flight), slide = max(0,age-hit.flight);
+      const travel = air + 0.23*(1-Math.exp(-slide*4));
+      const recover = clamp((age-3.5)/2.5,0,1);
+      tx = mix(hit.x + hit.vx*travel, x, recover);
+      tz = mix(hit.z + hit.vz*travel, z, recover);
+      const tilt = min(1,age/0.32, max(0,(3.5-age)/0.7));
+      ty += 8.5*air*(hit.flight-air)+0.2*tilt;
+      down = PI*0.5*tilt;
+      yaw = recover ? angleTo({x:tx,z:tz},{x,z}) : atan2(hit.vx,-hit.vz);
+      role = recover ? 'walk' : 'rest';
+      walk = !!recover;
+      sit = dance = lean = false;
+      hips = 0.89;
     }
     dummy.rotation.set(-down, -yaw, 0, 'YXZ');
     dummy.position.set(tx, ty, tz);
@@ -224,7 +248,7 @@
           yaw = angleTo({ x, z }, player);
           role = 'wave';
         }
-        if (a.down && worldTime - a.down.at > 4.5) a.down = null;
+
         let danger =
           !foot &&
           abs(player.y) < 2 &&
@@ -246,18 +270,13 @@
             yaw = a.escape;
           }
         }
-        let speed = !a.down && !race && carHit(x, z);
-        if (speed) {
-          a.down = { at: worldTime, vx: sin(player.yaw) * player.v, vz: -cos(player.yaw) * player.v };
-          player.v *= 0.8;
-          chain.points = 0;
-          noise(0.14, 0.18);
-          awardFX('Pedestrian hit');
-          addHeat(1);
-        }
+        pedestrianContact(a,x,z);
         if (hypot(x - view.x, z - view.z) > 1.4) draw(a, x, z, 0, yaw, role, d);
       }
-    ext.walkers?.(view, draw);
+    ext.walkers?.(view, (a,x,z,...rest) => {
+      pedestrianContact(a,x,z);
+      draw(a,x,z,...rest);
+    });
     if (canopies.count) {
       canopies.instanceMatrix.needsUpdate = true;
       canopies.instanceColor.needsUpdate = true;

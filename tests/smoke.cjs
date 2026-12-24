@@ -41,7 +41,7 @@ for (const filename of [
   'game.js',
   'life.js',
   'effects.js',
-  'tests/simulation.js',
+  ...(process.argv.includes('--impacts') ? ['social.js','life2.js','tests/impacts.js'] : ['tests/simulation.js']),
 ]) {
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', filename), 'utf8'), context, { filename });
 }

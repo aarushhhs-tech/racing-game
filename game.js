@@ -463,11 +463,13 @@ function moveRival(r, dt) {
   let d = r.done ? path.length : r.run % path.length,
     lead = along(path, min(d + 10, path.length));
   let q = along(path, d, r.lane * clamp(1 - abs(delta(lead.yaw - along(path, d).yaw)) * 0.45, 0.28, 1));
-  r.x = approach(r.x, q.x, 15, dt);
-  r.z = approach(r.z, q.z, 15, dt);
+  r.x = approach(r.x - (r.kick?.x || 0), q.x, 15, dt);
+  r.z = approach(r.z - (r.kick?.z || 0), q.z, 15, dt);
   r.y = q.y;
   r.pitch = q.pitch;
+  r.yaw -= r.kick?.angle || 0;
   r.yaw += delta(q.yaw - r.yaw) * min(1, dt * 7);
+  slideVehicle(r,dt,true);
   r.brake = speed < r.v;
   if (r.done) r.car.visible = false;
 }

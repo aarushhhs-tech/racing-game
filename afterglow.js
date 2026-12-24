@@ -214,9 +214,12 @@
   function place(list, shape, material, y) {
     const mesh = new T.InstancedMesh(shape, material, list.length);
     list.forEach((p, i) => {
+      dummy.rotation.set(0,0,0);
+      dummy.scale.setScalar(1);
       dummy.position.set(p.x, y, p.z);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      p.fixture?.parts.push({mesh,i,m:dummy.matrix.clone()});
     });
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -271,12 +274,14 @@
     const sign = new T.Sprite(materials[i % materials.length]);
     sign.position.set(p.x, 9.6, p.z);
     sign.scale.set(6, 1.5, 1);
+    p.fixture?.extras.push(sign);
     scene.add(sign);
   });
   const shape = new T.ConeGeometry(3, 45, 16, 1, true).translate(0, -22.5, 0).rotateX(Math.PI);
   const beams = area.filter((_, i) => i % 9 === 4).slice(0, 6).map((p, i) => {
     const beam = new T.Mesh(shape, new T.MeshBasicMaterial({ color: venues[i % 5][1], transparent: true, opacity: 0.07, depthWrite: false, side: T.DoubleSide }));
     beam.position.set(p.x, 8, p.z);
+    p.fixture?.extras.push(beam);
     scene.add(beam);
     return beam;
   });
@@ -314,6 +319,7 @@
     const sign = new T.Sprite(material);
     sign.position.set(p.x, 9.6, p.z);
     sign.scale.set(6, 1.5, 1);
+    p.fixture?.extras.push(sign);
     scene.add(sign);
   });
   let score = 0, idle = 0, damage = 0, inside = false;
