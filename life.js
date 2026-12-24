@@ -4,7 +4,7 @@ const rivalPool = rivalStyles.map((s, i) =>
 );
 for (let carObj of rivalPool) scene.remove(carObj);
 const chasePool = [9, 11, 4, 8].map((model,i) => {
-  const c = vehicle({ ...profile.garage[model], color: i%2 ? '#334262' : '#171f34' }, false);
+  const c = vehicle({ ...profile.garage[model], name: 'police', color: i%2 ? '#334262' : '#171f34' }, false);
   box(c, 0, 1.423, 0, 1.08, 0.095, 0.24, 0x111326);
   for (let s of [-1, 1]) {
     box(c, s * 0.29, 1.52, 0, 0.56, 0.1, 0.21, s === 1 ? 0x267fff : 0xff1545, false);

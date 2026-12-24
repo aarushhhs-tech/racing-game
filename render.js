@@ -2,7 +2,7 @@
 const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
 $('screen').appendChild(renderer.domElement);
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(63, 1, 0.115, 1550),
+  cam = new T.PerspectiveCamera(63, 1, 0.115, 4200),
   mirrorCam = cam.clone(),
   lookPoint = new V();
 cam.layers.enable(1);

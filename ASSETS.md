@@ -1,0 +1,26 @@
+# Asset registry (models in use)
+All cars are scaled to 4.5 units long. Collision stays on the game's own per-car boxes. Source: Sketchfab, as recorded in each GLB.
+
+| File | Used for | Author | Licence | Spinning wheels |
+|---|---|---|---|---|
+| models/porsche.js | Furia LX | ChevroletSS | CC BY 4.0 | Yes |
+| models/amg.js | Rhein R | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
+| models/m5.js | Brava CS | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
+| models/m4.js | Brava 3 | Ricy | CC BY-NC 4.0 | Yes |
+| models/police.js | Police | David_Holiday | CC BY 4.0 | No (merged mesh) |
+
+Wheel rigs detected in a headless browser for the four player cars.
+NC licences forbid commercial use. Credit every author if you publish. Car brand designs and names are trademarks of their makers.
+Not yet integrated: Kenney road kit, low-poly traffic pack (Ryze3D, CC BY 4.0), nature kit, base characters.
+
+assets/kit.js: buildings and trees from Kenney City Kits (Commercial, Suburban, Industrial), CC0, kenney.nl.
+
+## Vehicle credits
+
+Models packaged as embedded GLB data, scaled and reoriented in game with wheel pivots where possible. Adapted models retain their respective licences.
+
+- [2017 Mercedes-Benz AMG GT R](https://sketchfab.com/3d-models/2017-mercedes-benz-amg-gt-r-0906f147cd7d4b8d89fabe18cf478f89) by Ddiaz Design (https://sketchfab.com/ddiaz-design), CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+- [2021 BMW M4 Competition](https://sketchfab.com/3d-models/2021-bmw-m4-competition-d3f07b471d9f4a2c9a2acf79d88a3645) by Ricy (https://sketchfab.com/ngon_3d), CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+- [2022 BMW M5 CS](https://sketchfab.com/3d-models/2022-bmw-m5-cs-dc34c3fd9056460da48317ce0ff6b998) by Ddiaz Design (https://sketchfab.com/ddiaz-design), CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+- [Dodge Charger Police NYPD](https://sketchfab.com/3d-models/dodge-charger-police-nypd-578e2bfb9c8f415d932527a938e2fc64) by David_Holiday (https://sketchfab.com/David_Holiday), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+- [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) by ChevroletSS (https://sketchfab.com/ChevroletSS), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
