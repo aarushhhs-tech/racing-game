@@ -67,7 +67,6 @@
   let job = null,
     clockMsg = '',
     meetTime = 55,
-    chaseWait = 0,
     invite = null,
     special = null,
     cup = 0;
@@ -546,37 +545,30 @@
   const rotor = box(heli, 0, 1.7, 0, 13, 0.11, 0.37, 0x121729);
   lamp(heli, 0, 1.2, 6, 0xff1943, 4);
   let beamLight = mesh(heli, new T.ConeGeometry(6, 21, 16, 1, true), beamMat, 0, -10, 0);
-  for (let i = -5; i <= 5; i++) {
-    box(barrier, i * 0.7, 0.45, 0, 0.68, 0.88, 0.53, i % 2 ? 0xf85c27 : 0xffffff, false);
-    box(barrier, i * 0.7, 0.1, 1, 0.25, 0.24, 0.26, 0xc9ddff);
+  box(barrier,0,.08,0,7.7,.15,.56,0x222431);
+  for (let i=-5;i<=5;i++) {
+    box(barrier,i*.7,.17,0,.64,.06,.52,i%2 ? 0xff8d20 : 0xffffff,false);
+    box(barrier,i*.7,.26,0,.08,.21,.09,0xb5b7c0);
+  }
+  for (const side of [-1,1]) {
+    box(barrier,side*3.72,.45,0,.22,.9,.24,0xe36c1a);
+    lamp(barrier,side*3.72,.98,0,0xff9c22,2);
   }
   const cityTick = ext.nightScene;
   ext.nightScene = (dt) => {
     cityTick?.(dt);
-    heli.visible = police.heat >= 3;
+    heli.visible=!!police.air;
     if (heli.visible) {
-      heli.position.set(player.x + 7 * sin(clock * 0.6), player.y + 21, player.z + 9 * cos(clock * 0.6));
-      rotor.rotation.y = clock * 31;
+      const a=police.air;
+      heli.position.set(a.x,a.y+21,a.z);
+      heli.rotation.y=-police.last.yaw;
+      rotor.rotation.y=clock*31;
     }
-    if (police.heat < 4) {
-      barrier.visible = false;
-      chaseWait = 0;
-      return;
-    }
-    chaseWait -= dt;
-    if (chaseWait <= 0) {
-      let q = surface({ x: player.x + sin(player.yaw) * 112, z: player.z - cos(player.yaw) * 112 });
-      barrier.visible = true;
-      barrier.position.set(q.x, q.y, q.z);
-      barrier.rotation.y = -q.e.heading;
-      chaseWait = 10;
-      toast('Roadblock • Watch for spikes');
-    }
-    if (barrier.visible && dist(player, barrier.position) < 4.3) {
-      barrier.visible = false;
-      player.v *= 0.32;
-      impact(24);
-      toast('Spike strip • Speed lost');
+    const b=police.block;
+    barrier.visible=!!b;
+    if (b) {
+      barrier.position.set(b.x,b.y,b.z);
+      barrier.rotation.y=-b.yaw;
     }
   };
 })();

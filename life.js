@@ -3,8 +3,8 @@ const rivalPool = rivalStyles.map((s, i) =>
   vehicle({ ...profile.garage[[9, 3, 6][i]], color: s.color }, false),
 );
 for (let carObj of rivalPool) scene.remove(carObj);
-const chasePool = [0, 1, 2].map(() => {
-  let c = vehicle({ ...profile.garage[9], color: '#161830' }, false);
+const chasePool = [9, 11, 4, 8].map((model,i) => {
+  const c = vehicle({ ...profile.garage[model], color: i%2 ? '#334262' : '#171f34' }, false);
   box(c, 0, 1.423, 0, 1.08, 0.095, 0.24, 0x111326);
   for (let s of [-1, 1]) {
     box(c, s * 0.29, 1.52, 0, 0.56, 0.1, 0.21, s === 1 ? 0x267fff : 0xff1545, false);
@@ -448,99 +448,200 @@ function vehicleContact(a, dt, freeBody = false) {
   }
 }
 function resetPolice() {
-  for (let c of chasePool) c.visible = false;
+  for (const model of chasePool) model.visible = false;
   cops.length = 0;
-  Object.assign(police, { heat: 0, escape: 0, busted: 0, pressure: 0, trail: [], alert: 0 });
+  Object.assign(police, { heat:0, escape:0, busted:0, pressure:0, trail:[], alert:0,
+    seen:false, air:null, sweep:0, last:null, scan:0, nearest:Infinity, block:null, blockWait:0, chaseTime:0 });
+}
+function dispatchUnit() {
+  const slot=cops.length, car=chasePool[slot], road=surface(player);
+  let yaw=road.e.heading;
+  if (abs(delta(yaw-player.yaw))>PI/2) yaw+=PI;
+  for (let back=27+slot*10; back<92; back+=7) {
+    const q=surface({x:player.x-sin(yaw)*back,z:player.z+cos(yaw)*back});
+    if (dist(q,player)<21 || abs(q.y-player.y)>5 || obstruction(q.x,q.z,q.y,1.2) ||
+        cops.some(c=>dist(c,q)<7) || traffic.some(a=>!a.ghost && dist(a,q)<5)) continue;
+    car.visible=true;
+    cops.push({x:q.x,y:q.y,z:q.z,yaw:angleTo(q,player),v:max(9,abs(player.v)*.77),
+      car,slot,side:[0,1,-1,1][slot],damage:0});
+    return true;
+  }
+  return false;
 }
 function addHeat(n) {
-  if (ext.relaxed?.()) return;
-  if (race || (ext.activeJob?.() && !ext.escapeJob?.()) || foot || explosion || police.alert > 0) return;
-  police.alert = 3.5;
-  police.heat = min(5, police.heat + n);
-  police.escape = 0;
-  while (cops.length < Math.ceil(police.heat * 0.6)) {
-    let car = chasePool[cops.length],
-      s = surface(player),
-      a = s.e.heading;
-    if (abs(delta(a - player.yaw)) > PI / 2) a += PI;
-    let off = 23 + 10 * cops.length;
-    let p = { x: player.x - sin(a) * off, z: player.z + cos(a) * off };
-    let q = surface(p);
-    car.visible = true;
-    cops.push({ x: q.x, z: q.z, y: q.y, yaw: a, v: max(10, player.v * 0.8), car, side: cops.length - 1 });
+  if (ext.relaxed?.() || race || (ext.activeJob?.() && !ext.escapeJob?.()) ||
+      foot || explosion || police.alert>0 || police.heat>=5) return;
+  if (!police.heat) resetPolice();
+  else if (!police.seen) return;
+  police.alert=4;
+  police.heat=min(5,police.heat+n);
+  police.chaseTime=police.pressure=0;
+  police.seen=true;
+  police.last={x:player.x,y:player.y,z:player.z,yaw:player.yaw,v:player.v};
+  police.scan=0;
+  while (cops.length<min(4,police.heat) && dispatchUnit()) {}
+  if (!cops.length) return resetPolice();
+  toast('Heat '+police.heat+' • '+['','Patrol in pursuit','Interceptor dispatched',
+    'Air support overhead','Roadblocks authorized','Maximum pursuit'][police.heat],2.4);
+}
+function escapeSeconds() { return 4+police.heat; }
+function patrolSight(c,target) {
+  const d=dist(c,target);
+  const range=(91+4*police.heat)*[1,.94,.84,.68][profile.weather];
+  if (d>range || abs(c.y-target.y)>2.4+d*.14) return false;
+  // Sample between windshields. Low curbs and street paint do not block sight.
+  for(let i=.75;i<d-.3;i+=1.25) {
+    const t=i/d;
+    if(obstruction(mix(c.x,target.x,t),mix(c.z,target.z,t),
+      mix(c.y,target.y,t)+.65,.12,.85)) return false;
   }
-  toast('Pursuit • Heat ' + police.heat + '  /  Get 95 m clear', 2.6);
+  return true;
+}
+function patrolTarget(c) {
+  const p=police, last=p.last, d=dist(c,last);
+  if (!c.sight && d>7 && p.trail.length) {
+    let best=Infinity, index=0;
+    for (let i=0;i<p.trail.length;i++) {
+      const a=p.trail[i], cost=dist(c,a)+abs(a.y-c.y)*3;
+      if (cost<=best) {best=cost;index=i;}
+    }
+    return p.trail[min(index+2,p.trail.length-1)];
+  }
+  if (!p.seen) return last;
+  // Interceptors aim alongside the suspect, then move in as speed falls.
+  const lead=c.side ? clamp(last.v*.42,-3,min(14,d*.48)) : 0;
+  const lane=c.side*min(3.2,abs(last.v)*.26)*(c.slot===3?1.7:1);
+  const aim={x:last.x+sin(last.yaw)*lead+cos(last.yaw)*lane,
+    z:last.z-cos(last.yaw)*lead+sin(last.yaw)*lane};
+  return obstruction(aim.x,aim.z,last.y,1) ? last : aim;
+}
+function drivePatrol(c,dt) {
+  const target=patrolTarget(c), gap=dist(c,target);
+  const bend=delta(angleTo(c,target)-c.yaw);
+  const limit=[36,47,40,51][c.slot]+police.heat*2;
+  let speed=min(limit,abs(police.last.v)*.93+8+max(0,gap-12)*.26);
+  if (!police.seen) speed=min(speed,22,gap*1.4);
+  if (gap<5.6 && (!c.side || abs(police.last.v)<5)) speed=0;
+  speed*=clamp(1-abs(bend)*.55,.22,1)*(1-c.damage*.004);
+  for (const b of cops) {
+    if (b===c || abs(b.y-c.y)>2) continue;
+    const dx=b.x-c.x,dz=b.z-c.z;
+    const front=dx*sin(c.yaw)-dz*cos(c.yaw);
+    if (front>0 && front<10 && abs(dx*cos(c.yaw)+dz*sin(c.yaw))<2.2)
+      speed=min(speed,max(0,b.v+(front-6)*2));
+  }
+  c.brake=speed<c.v-1;
+  c.v=clamp(speed,max(0,c.v-17*dt),c.v+10*dt);
+  const turn=clamp(bend,-dt*min(3.6,48/max(1,c.v)),dt*min(3.6,48/max(1,c.v)));
+  c.yaw+=turn;
+  const x=c.x,z=c.z;
+  c.x+=dt*c.v*sin(c.yaw);
+  c.z-=dt*c.v*cos(c.yaw);
+  const s=surface(c);
+  if (!openGround(c,s)) { c.x=x;c.z=z;c.v=0;return; }
+  c.y=driveHeight(c,s);
+  const wall=obstruction(c.x,c.z,c.y,1);
+  if (wall) {
+    c.x+=wall.depth*wall.nx;
+    c.z+=wall.depth*wall.nz;
+    c.v*=.72;
+  }
+  if (s.e.id===4 && s.y>1 && s.edge>-.9) {
+    c.x=mix(c.x,s.x,.24);
+    c.z=mix(c.z,s.z,.24);
+  }
+}
+function planStrip() {
+  if (player.v<12) return null;
+  const distance=max(86,player.v*3.15);
+  const q=surface({x:player.x+sin(player.yaw)*distance,z:player.z-cos(player.yaw)*distance});
+  let yaw=q.e.heading;
+  if (abs(delta(yaw-player.yaw))>PI/2) yaw+=PI;
+  if (q.d>q.e.width || q.e.width<6 || abs(delta(yaw-player.yaw))>.35 ||
+      abs(q.y-player.y)>3 || dist(player,q)<distance*.85) return null;
+  const side=(player.x-q.x)*cos(yaw)+(player.z-q.z)*sin(yaw)>=0 ? 1 : -1;
+  const offset=side*min(q.e.width-4,3.9);
+  return {x:q.x+offset*cos(yaw),z:q.z+offset*sin(yaw),y:q.y,yaw,side,life:9};
+}
+function stripContact(a,b) {
+  const dx=a.x-b.x,dz=a.z-b.z;
+  return abs(a.y-b.y)<1.4 && abs(dx*cos(b.yaw)+dz*sin(b.yaw))<4.65 &&
+    abs(dx*sin(b.yaw)-dz*cos(b.yaw))<2.3;
+}
+function updateStrip(dt) {
+  const p=police;
+  if (p.heat<4) return;
+  p.blockWait-=dt;
+  if (!p.block && p.seen && p.blockWait<=0) {
+    p.block=planStrip();
+    p.blockWait=p.block ? 14 : .7;
+    if (p.block) toast('Spike strip • Keep '+(p.block.side>0?'left':'right'));
+  }
+  if (!p.block) return;
+  p.block.life-=dt;
+  if (stripContact(player,p.block)) {
+    p.block=null;
+    player.v*=.38;
+    impact(24);
+    if (!explosion) toast('Spike strip • Speed lost');
+  } else if (p.block.life<=0) p.block=null;
 }
 function pursuit(dt) {
   if (race || (ext.activeJob?.() && !ext.escapeJob?.()) || foot || explosion) return;
-  const p = police,
-    v = abs(player.v);
-  p.alert = max(0, p.alert - dt);
-  p.pressure = clamp(p.pressure + dt * (v > 42 ? 1 : -0.65), 0, 5);
-  if (p.pressure >= 4.9 && p.alert <= 0) {
-    p.pressure = 0;
-    addHeat(1);
+  const p=police,v=abs(player.v);
+  p.alert=max(0,p.alert-dt);
+  if (!p.heat) {
+    p.pressure=clamp(p.pressure+dt*(v>42?1:-.65),0,5);
+    if (p.pressure>=4.9) addHeat(1);
+    return;
   }
-  if (!p.heat) return;
-  if (!p.trail.length || dist(p.trail.at(-1), player) > 4) {
-    p.trail.push({ ...player });
-    if (p.trail.length > 130) p.trail.shift();
-  }
-  let nearest = Infinity;
-  for (let c of cops) {
+  p.scan-=dt;
+  const scan=p.scan<=0;
+  if(scan) p.scan=.1;
+  let nearest=Infinity;
+  for (const c of cops) {
     slideVehicle(c,dt);
-    if (dist(c,player)<6.5) vehicleContact(c,dt,true);
+    const d=dist(c,player);
+    if (d<6.5) vehicleContact(c,dt,true);
+    else c.hit=false;
     if (explosion) return;
-    let d = dist(c, player);
-    if (c.destroyed) continue;
-    nearest = min(nearest, d);
-    let target = player;
-    if (d > 12) {
-      let idx = 0,
-        best = Infinity;
-      p.trail.forEach((q, i) => {
-        if (dist(q, c) < best) {
-          best = dist(q, c);
-          idx = i;
-        }
-      });
-      target = p.trail[min(p.trail.length - 1, idx + 2)];
-    }
-    let desired = angleTo(c, target);
-    c.yaw += clamp(delta(desired - c.yaw), -dt * 4, dt * 4);
-    let speed = min(34 + p.heat * 3, v * 0.85 + 9 + max(0, d - 16) * 0.19);
-    c.v = approach(c.v, d < 5.8 ? 0 : speed, 2.9, dt);
-    const oldX = c.x,
-      oldZ = c.z;
-    c.x += dt * c.v * sin(c.yaw);
-    c.z -= dt * c.v * cos(c.yaw);
-    let s = surface(c);
-    if (!openGround(c, s)) {
-      c.x = oldX;
-      c.z = oldZ;
-      c.v = 0;
-      continue;
-    }
-    c.y = driveHeight(c, s);
-    const block = obstruction(c.x, c.z, c.y, 0.95);
-    if (block) {
-      c.x += block.depth * block.nx;
-      c.z += block.depth * block.nz;
-    }
-    if (s.e.id === 4 && s.y > 1 && s.edge > -0.9) {
-      c.x = mix(c.x, s.x, 0.24);
-      c.z = mix(c.z, s.z, 0.24);
-    }
+    if (c.destroyed) { c.sight=false;continue; }
+    if (scan || d<9 || (c.sight && dist(player,p.last)>4)) c.sight=patrolSight(c,player);
+    if (c.sight) nearest=min(nearest,d);
   }
-  p.escape = clamp(p.escape + dt * (nearest > 95 ? 1 : -2), 0, 5);
-  p.busted = clamp(p.busted + dt * (nearest < 8 && v < 5 ? 1 : -1.5), 0, 3);
-  if (p.escape >= 5) {
-    let cash = 1250 * p.heat;
-    profile.cash += cash;
+  p.nearest=nearest;
+  p.seen=Number.isFinite(nearest);
+  // Air support searches a limited area around the last radio report.
+  if (p.heat>=3 && cops.some(c=>!c.destroyed)) {
+    p.sweep+=dt;
+    const radius=p.seen ? 3 : 4+min(20,p.escape*5);
+    const center=p.seen ? player : p.last;
+    p.air={x:center.x+radius*sin(p.sweep*1.8),y:center.y,z:center.z+radius*cos(p.sweep*1.8)};
+    if (!p.seen && dist(p.air,player)<6 && abs(p.air.y-player.y)<2 &&
+        !obstruction(player.x,player.z,player.y+1.7,.4,20)) p.seen=true;
+  } else p.air=null;
+  if (p.seen) {
+    if (p.escape>1) toast('Spotted • Pursuit resumed',1.4);
+    p.escape=0;
+    p.last={x:player.x,y:player.y,z:player.z,yaw:player.yaw,v:player.v};
+    if (!p.trail.length || dist(p.trail.at(-1),player)>4) {
+      p.trail.push(p.last);
+      if (p.trail.length>100) p.trail.shift();
+    }
+    p.chaseTime+=dt*(v>42?1.65:1);
+    if (p.chaseTime>18 && p.heat<5) addHeat(1);
+  } else p.escape+=dt;
+  for (const c of cops) if (!c.destroyed) drivePatrol(c,dt);
+  updateStrip(dt);
+  if (explosion) return;
+  p.busted=clamp(p.busted+dt*(nearest<8 && v<5 ? 1 : -1.5),0,3);
+  if (p.escape>=escapeSeconds()) {
+    const cash=1250*p.heat;
+    profile.cash+=cash;
     save();
-    toast('Escaped  +' + money(cash));
+    toast('Escaped  +'+money(cash));
     resetPolice();
-  } else if (p.busted >= 3) arrest();
+  } else if (p.busted>=3) arrest();
 }
 function arrest() {
   if (ext.escapeJob?.()) ext.cancelJob();
@@ -784,6 +885,16 @@ function streetLighting(view) {
     pools.setMatrixAt(pools.count,dummy.matrix);
     pools.setColorAt(pools.count++,tempColor.set(0xffefd4));
   }
+  for (const c of cops) {
+    if (c.destroyed || dist(c,view)>85 || pools.count>93) continue;
+    const side=sin(worldTime*18+c.slot)>0 ? 1 : -1;
+    dummy.position.set(c.x+side*1.4*cos(c.yaw),c.y+.085,c.z+side*1.4*sin(c.yaw));
+    dummy.rotation.set(-PI/2,0,0);
+    dummy.scale.set(10,10,1);
+    dummy.updateMatrix();
+    pools.setMatrixAt(pools.count,dummy.matrix);
+    pools.setColorAt(pools.count++,tempColor.set(side>0?0x2479ff:0xff133e));
+  }
   for (const p of roadLights) {
     if (p.fixture?.fall) continue;
     if (hypot(view.x - p.u, view.z - p.v) > [80, 115, 150][profile.quality] || pools.count >= 96) continue;
@@ -891,7 +1002,7 @@ function animateCity(dt) {
   for (let c of cops) {
     pose(c.car, c, dt);
     for (let o of c.car.children)
-      if (o.name === 'blue' || o.name === 'red') o.visible = (o.name === 'blue') === sin(worldTime * 18) > 0;
+      if (o.name === 'blue' || o.name === 'red') o.visible = !c.destroyed && (o.name === 'blue') === (sin(worldTime*18+c.slot)>0);
   }
   if (foot && !ext.inside) {
     driver.position.set(foot.x, foot.y + 0.02, foot.z);

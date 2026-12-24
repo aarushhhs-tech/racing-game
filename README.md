@@ -1,4 +1,10 @@
-# Apex Shift • Afterglow | V16 Streetline
+# Apex Shift • Afterglow | V17 Pursuit
+
+## V17 police chases
+
+- Speeding or a heavy collision in free roam attracts patrols. Longer pursuits bring interceptors, an SUV and a fourth unit. Wrecked units lose tracking and arrest ability.
+- Break sight behind buildings or pull away. The escape meter takes 5–9 seconds depending on heat. At heat 3, avoid the helicopter searchlight over the last sighting. At heat 4, watch the orange strip on the minimap and take the clear lane.
+- Escaping pays $1,250 per heat level. Staying below 5 m/s within sight of a unit less than 8 m away for three seconds risks arrest and an $800 fine per level.
 
 ## V16 collisions and city lighting
 
@@ -101,7 +107,6 @@ A new driver starts with $3,500, a Kairo S1 and a custom build. All five distric
 - In a drag race, accelerate when GO appears and shift up when the tachometer reaches the lime band. Perfect upshifts put nitro back in the tank.
 - In a drift challenge, hold the handbrake as you steer into a corner, then release it to straighten out. Reach the target and finish the route.
 - On the expressway, weave through civilian traffic. Drafting, near misses and drifting refill nitro.
-- Speeding and crashes in free roam attract patrols. Stay more than 95 meters ahead for five seconds to get away and earn cash. Get boxed in at low speed for three seconds and you pay a fine.
 
 Press J when a rival invites you to a pop-up race. Finish a career event for the daily cash bonus. Six gold diamonds scattered around the city unlock the Sora X. Check **Tonight → Driver profile** for badges and recent payouts.
 

@@ -835,7 +835,19 @@ function drawMap(small) {
   if (small && !race) ext.localMap?.(dot, ctx, xy);
   dot(home, small ? 4 : 5, 'white');
   dot(workshop, 4, '#71ff76');
-  for (let c of cops) dot(c, 4, clock % 1 > 0.5 ? '#ff4b69' : '#687eff');
+  if (police.air) {
+    ctx.beginPath();
+    ctx.arc(...xy(police.air),max(4,6*scale),0,TAU);
+    ctx.strokeStyle='#fce99a';
+    ctx.lineWidth=1.5;
+    ctx.stroke();
+  }
+  if (police.block) {
+    const b=police.block;
+    line([-1,1].map(s=>({x:b.x+s*3.85*cos(b.yaw),z:b.z+s*3.85*sin(b.yaw)})),'#ffb338',5);
+  }
+  for (const c of cops) if (!c.destroyed)
+    dot(c,4,c.sight ? (clock%1>.5 ? '#ff4b69' : '#687eff') : '#a4add4');
   if (foot) dot(player, 4, '#fff');
   ctx.save();
   ctx.translate(...xy(p));
@@ -922,13 +934,21 @@ function hudUpdate() {
     card += '<small class=lime>TARGET ' + timer(race.targetTime) + ' • ' + timer(race.t) + '</small>';
   write('topLeft', card);
   let policeText = 'HEAT ' + ('◆'.repeat(police.heat) + '◇'.repeat(5 - police.heat));
-  if (police.heat)
-    policeText +=
-      police.busted > 0
-        ? ' • CAUGHT IN ' + Math.ceil(3 - police.busted)
-        : police.escape > 0
-          ? ' • ESCAPE ' + Math.ceil(5 - police.escape)
-          : ' • ' + round(min(...cops.map((a) => dist(player, a)))) + ' M';
+  if (police.heat) {
+    const caught=police.busted>0 && police.nearest<8 && abs(player.v)<5;
+    const searching=police.escape>0;
+    const units=cops.filter(c=>!c.destroyed).length;
+    const label=caught ? 'BUSTED IN '+Math.ceil(3-police.busted)+'s' :
+      searching ? 'ESCAPE IN '+Math.ceil(escapeSeconds()-police.escape)+'s' :
+      Number.isFinite(police.nearest) ? units+(units===1?' UNIT':' UNITS')+' · '+round(police.nearest)+' m' :
+      police.air ? 'AIR CONTACT' : 'PURSUIT';
+    policeText+='<div class="dispatch">'+label+'</div>';
+    if (caught || searching) {
+      const progress=caught ? police.busted/3 : police.escape/escapeSeconds();
+      policeText+='<div class="chaseMeter"><i style="width:'+round(progress*100)+'%"></i></div>';
+    }
+  }
+  $('heat').classList.toggle('searching',police.escape>0);
   write('heat', policeText);
   $('heat').classList.toggle('hot', !!police.heat);
   let target = race ? along(e.route, targetDistance()) : gps ? navPath[0] || gps : null;
@@ -968,7 +988,14 @@ function hudUpdate() {
       e.type === 'Drift'
         ? 'Slide with ' + (u ? (controllers.nintendo ? 'Y' : 'X') : 'Space') + ' • Score ' + e.goal
         : '';
-  else if (police.heat) cue = police.escape > 0 ? 'Stay clear to escape' : 'Open a 95 m gap';
+  else if (police.heat) {
+    const b=police.block;
+    if (b && (b.x-player.x)*sin(player.yaw)-(b.z-player.z)*cos(player.yaw)>0)
+      cue='Spikes · '+round(dist(player,b))+' m · Keep '+(cos(b.yaw-player.yaw)*b.side>0?'left':'right');
+    else if (police.escape>0) cue=police.air ? 'Stay out of the searchlight' : 'Stay out of sight';
+    else if (police.nearest<8 && abs(player.v)<5) cue='Accelerate to avoid arrest';
+    else cue='Break sight around a corner or outrun patrols';
+  }
   else if (hit)
     cue =
       '<button data-code=Enter>' +
@@ -980,7 +1007,7 @@ function hudUpdate() {
     cue = u
       ? '↓ Return • ' + (controllers.nintendo ? 'Y' : 'X') + ' jump • L stick wave'
       : 'F • Return　 Space • Jump　 G • Wave';
-  write('cue', ext.activeJob?.() ? '' : cue);
+  write('cue', ext.activeJob?.() && !police.heat ? '' : cue);
   write('count', race && race.t < 0.85 ? (race.t < 0 ? String(Math.ceil(-race.t)) : 'GO!') : '');
   write(
     'bonus',

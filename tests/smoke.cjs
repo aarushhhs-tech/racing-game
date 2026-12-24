@@ -23,6 +23,7 @@ const element = () => ({ appendChild: noop, getContext: () => canvasContext });
 const store = new Map();
 const context = vm.createContext({
   console,
+  hud:{append:noop},
   assert,
   THREE,
   window: { addEventListener: noop },
@@ -41,7 +42,8 @@ for (const filename of [
   'game.js',
   'life.js',
   'effects.js',
-  ...(process.argv.includes('--impacts') ? ['district.js','social.js','life2.js','city.js','west.js','tests/impacts.js'] : ['tests/simulation.js']),
+  ...(process.argv.includes('--impacts') ? ['district.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
 ]) {
+  if(filename==="street.js")vm.runInContext("ext.sheets={}",context);
   vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', filename), 'utf8'), context, { filename });
 }

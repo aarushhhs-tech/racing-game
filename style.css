@@ -579,6 +579,10 @@ kbd {
 #heat.hot {
   color: #ff6489;
 }
+#heat.hot.searching { color: #68f3d3; }
+#heat .dispatch { margin-top: 5px; color: #f3f6ff; letter-spacing: .3px; }
+#heat .chaseMeter { height: 4px; margin-top: 6px; background: #ffffff30; }
+#heat .chaseMeter i { display: block; height: 100%; background: currentColor; }
 #turn {
   position: absolute;
   top: 5%;
