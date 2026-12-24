@@ -111,8 +111,24 @@ skyDome.renderOrder = -50;
 let mainRT = new T.WebGLRenderTarget(8, 8),
   reflectRT = new T.WebGLRenderTarget(8, 8),
   bloomRT = new T.WebGLRenderTarget(8, 8, { depthBuffer: false });
+const surfaceMaps = {};
+function surfaceMap(name, color=false) {
+  if (!window.surfaces) return null;
+  if (!surfaceMaps[name]) {
+    const tex=new T.TextureLoader().load(window.surfaces[name]);
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.anisotropy=4;
+    if(color) tex.colorSpace=T.SRGBColorSpace;
+    surfaceMaps[name]=tex;
+  }
+  return surfaceMaps[name];
+}
 const wet = new T.ShaderMaterial({
   uniforms: {
+    asphalt:{value:surfaceMap('asphalt_04_Diffuse')},
+    asphaltN:{value:surfaceMap('asphalt_04_nor_gl')},
+    asphaltR:{value:surfaceMap('asphalt_04_Rough')},
+    pitLane:{value:surfaceMap('asphalt_pit_lane_Diffuse')},
     reflection: { value: reflectRT.texture },
     mirrorVP: { value: new T.Matrix4() },
     time: { value: 0 },
@@ -130,7 +146,7 @@ const wet = new T.ShaderMaterial({
   side: T.DoubleSide,
   vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
   fragmentShader: `
- varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float headPower;uniform float time,wetness,useMirror,density,daylight,stopGlow; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection,asphalt,asphaltN,asphaltR,pitLane; uniform float headPower;uniform float time,wetness,useMirror,density,daylight,stopGlow; uniform vec2 size,forward;uniform vec3 fogColor,car;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
  void main(){
  // Use the actual reflected view from the last refresh, even on skipped frames.
@@ -141,13 +157,21 @@ const wet = new T.ShaderMaterial({
  float d=distance(wp,cameraPosition);
  float grain=mix(hash(floor(wp.xz*19.)),.5,smoothstep(14.,74.,d));
  float ripple=sin(wp.x*2.7+wp.z*1.87)*sin(wp.z*13.12+time*.4);
- vec2 e=vec2((grain-.5)*.006,ripple*.007+(grain-.5)*.04);
+ vec2 st=wp.xz/6.;
+ float detail=1.-smoothstep(20.,115.,d);
+ float rough=texture2D(asphaltR,st).r;
+ vec2 grit=texture2D(asphaltN,st).rg-.5;
+ float tar=texture2D(asphalt,st).r;
+ if(wp.x < -1020. && wp.z>1180.) tar=mix(tar,texture2D(pitLane,st).r,.65);
+ vec2 e=grit*.035*detail+vec2((grain-.5)*.006,ripple*.007+(grain-.5)*.04);
  vec3 mirror=texture2D(reflection,uv+e).rgb*.48+texture2D(reflection,uv-e*.7).rgb*.32+texture2D(reflection,uv+e*1.7).rgb*.2;
  // Broad wet patches and finer aggregate stay anchored to the pavement.
  float clouds=sin(wp.x*.43+sin(wp.z*.61))*cos(wp.z*.32+sin(wp.x*.77));
  float puddle=.57+.32*smoothstep(-.35,.63,clouds)+.045*ripple;
  vec3 road=mix(vec3(.013,.017,.032),vec3(.094,.088,.085),daylight)*(.7+grain*.65);
  float fresnel=clamp(1.-abs(cameraPosition.y-wp.y)/max(.1,d),.0,1.);
+ road*=mix(1.,clamp(.4+1.4*tar+dot(grit,vec2(.42,.34)),.47,1.54),detail);
+ puddle=clamp(puddle+(.55-rough)*.51+.19*sin(wp.x*.62+tar*4.)*cos(wp.z*.84),.16,1.);
  road+=mirror*valid*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
  vec2 seam=abs(fract(wp.xz/vec2(6.,11.))-.5)*vec2(6.,11.);
  float joint=(1.-smoothstep(.01,.052,min(seam.x,seam.y)))*(1.-smoothstep(8.,34.,d));
@@ -216,7 +240,14 @@ const finishPass = new T.ShaderMaterial({
  vec3 b=texture2D(glow,tex).rgb*.1;
  for(int j=0;j<12;j++){float a=float(j)*2.4;vec2 e=vec2(cos(a),sin(a))*px;
  b+=texture2D(glow,tex+e*(1.+float(j)*.44)).rgb*.076;}
- c+=strength*b*.68;
+ c+=strength*b*.60;
+ // Thin horizontal anamorphic streaks around the brightest light sources.
+ vec3 streak=vec3(0.);
+ for(int k=1;k<5;k++){
+   vec2 rayOffset=vec2(float(k*k)*px.x*1.45,0.);
+   streak+=(texture2D(glow,tex-rayOffset).rgb+texture2D(glow,tex+rayOffset).rgb)/float(k);
+ }
+ c+=max(streak-.75,vec3(0.))*vec3(.024,.048,.071)*strength;
  // colour fringing and speed streaks at the edges
  float rush=clamp(velocity,0.,1.)*smoothstep(.2,.65,edge);
  c.r=mix(c.r,texture2D(source,uv+off*.018).r,rush);
@@ -334,6 +365,7 @@ function render(viewCar, blur = 0) {
   edgeLight.intensity = .92-.63*day;
   edgeLight.color.set(0xc385cb).lerp(tempColor.set(0xffe3be),day);
   const pavement=regionalLight(viewCar.position.x,viewCar.position.z,day);
+  ext.environment?.(viewCar.position,day);
   const u = wet.uniforms;
   u.daylight.value = day*(.55+.45*direct);
   u.headPower.value = profile.lightsOff ? 0 : 1-day*.68;

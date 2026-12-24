@@ -29,3 +29,7 @@ Kenney Road Kit (CC0, kenney.nl) supplies highway gantries, service lanes and wo
 [Low Poly Vehicles Pack](https://sketchfab.com/3d-models/low-poly-vehicles-pack-8c35034372414310b004daee4a579315) by [Ryze3D](https://sketchfab.com/Ryze3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Five cars isolated, simplified, resized, recolored and repacked for civilian traffic.
 
 Nearby pedestrians use adapted heads and torsos from the Quaternius Universal Base Characters Standard kit (CC0, quaternius.com), with the game’s animated limbs and clothing colors.
+
+## Nightfall surfaces
+
+[Poly Haven](https://polyhaven.com/) CC0 assets. Asphalt 04 (albedo, normal and roughness), Asphalt Pit Lane, Concrete Wall 004 and Brick Wall 001 are resized for web use. Modern Buildings Night, Urban Street 01 and Night Bridge use downsampled RGBE data for reflections.

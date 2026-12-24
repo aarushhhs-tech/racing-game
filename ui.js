@@ -44,7 +44,7 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V18.2</b> <span class="cyan hideSmall"> /  ' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V19.0</b> <span class="cyan hideSmall"> /  ' +
     (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
     '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
@@ -86,7 +86,7 @@ function homeScreen() {
   let count = events.filter((e) => e.boss && profile.won.includes(e.id)).length;
   return (
     bar() +
-    '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>AFTERGLOW</div><div class=nav>' +
+    '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>NIGHTFALL</div><div class=nav>' +
     primary('drive', 'Enter city') +
     btn('quick', 'Quick play <span class=cyan>▶</span>') +
     btn('map', 'City map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +
@@ -1156,7 +1156,7 @@ function controls() {
 function showroomView() {
   let portrait = W / H < 0.8,
     shift = state === 'home' ? 0.178 : 0.205;
-  let angle = garageYaw + 0.12 * sin(clock * 0.31),
+  let angle = garageYaw + (calm ? 0 : state === "garage" ? .46*sin(clock*.24) : .18*sin(clock*.22)),
     d = portrait ? max(8.9, (4.18 * H) / W) : 6.52;
   cam.position.set(home.x + sin(angle) * d, 1.52, home.z + cos(angle) * d);
   cam.fov = portrait ? 63 : clamp(61 / (W / H) ** 0.52, 32, 67);

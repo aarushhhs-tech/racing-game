@@ -651,6 +651,7 @@ function vehicle(c, detail = true) {
 function removeCar(car) {
   if (!car) return;
   car.userData.retired=true;
+  car.userData.finish?.dispose();
   ext.recycleParts?.(car);
   car.removeFromParent();
   for (const [panel] of car.userData.panels) panel.dispose();
@@ -697,6 +698,7 @@ function pose(car, p, dt) {
     car.rotation.x-=.043;
     car.rotation.z+=.045;
   }
+  if (data.brakeGlow) for (const glow of data.brakeGlow) glow.material.opacity=p.brake ? .91 : .16;
   data.tails.color.set(p.destroyed ? (sin(worldTime*7)>0 ? 0xffa31a : 0x471b08) :
     p.brake ? 0xff6677 : 0xe90631);
   if (p.damage>=55 && p!==player && car.visible && state==='drive' &&
