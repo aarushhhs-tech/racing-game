@@ -1,6 +1,6 @@
-# Apex Shift • Afterglow | V19.4 • Nightfall
+# Apex Shift • Afterglow | V19.5 • Nightfall
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=19.4)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=19.5)
 
 ## V19 Nightfall
 
@@ -8,7 +8,7 @@ Only the four supplied cars are playable. Choose the M4 Competition, M5 CS, AMG 
 
 Press M and route to Yoru Row, Container berths, Coral Drive or Hikari Pass. Try the mountain tunnels in a storm for headlight changes and engine reflections. Turn on sound in Settings for the new effects bank. The samples are stylized, with separate engines, shift and exhaust cues, skidding, impacts, sirens and weather.
 
-Hard side hits can roll traffic in free roam. Turning off cinematics disables the impact camera and brief slowdown. Timed races retain normal speed.
+Hard side hits can roll traffic in free roam. Turning off cinematics disables the impact camera while maintaining full simulation speed. Timed races retain normal speed.
 
 ## V18 world update
 

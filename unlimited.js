@@ -485,6 +485,7 @@
     if (id === 'n-calm' || id === 'n-adaptive') {
       const pref = id === 'n-calm' ? 'calm' : 'autoQuality';
       profile[pref] = !profile[pref];
+      if(pref==='autoQuality' && !profile[pref] && ext.scale!==1){ext.scale=1;resize();}
       save();
       refresh(true);
       return true;

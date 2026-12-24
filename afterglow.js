@@ -186,7 +186,7 @@
     const now = performance.now(), ms = now - last;
     last = now;
     // Ignore menus and pauses such as a hidden tab.
-    if (state !== 'drive' || ms > 200) return;
+    if (state !== 'drive' || ms > 200 || ext.impactLoad>0 || explosion || profile.autoQuality===false) return;
     total += ms;
     if (++frames < 90) return;
     const average = total / frames;

@@ -155,6 +155,7 @@ function specs(i) {
     cyl: motor[4],
   };
 }
+profile.autoQuality ??= true;
 let state = 'home',
   clock = 0,
   worldTime = 0,

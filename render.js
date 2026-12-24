@@ -383,11 +383,14 @@ function render(viewCar, blur = 0) {
   u.forward.value.set(-sin(viewCar.rotation.y), -cos(viewCar.rotation.y));
   cam.lookAt(lookPoint);
   skyDome.position.copy(cam.position);
+  // Reproject the previous reflection during bursts. Never skip the main view.
+  const busy=state==='drive' && (ext.impactLoad>0 || explosion>0);
+  const mirrorInterval=busy?(player.frameTime>.026?6:4):[4,2,1][q];
   let mirrored = cam.position.y < 16;
   u.useMirror.value = mirrored ? 1 : 0;
   if (
     mirrored &&
-    (frameNum % [4, 2, 1][q] === 0 || cam.position.distanceToSquared(mirrorCam.position) > 900)
+    (frameNum % mirrorInterval === 0 || cam.position.distanceToSquared(mirrorCam.position) > 900)
   ) {
     mirrorCam.copy(cam);
     mirrorCam.layers.set(0);
@@ -401,7 +404,7 @@ function render(viewCar, blur = 0) {
   const size = finishPass.uniforms.rearSize.value;
   if (state === 'drive' && profile.camera === 2 && !foot && !explosion &&
       !keys.KeyI && !pad.rear && W >= 850 && H >= 480 && q > 0) {
-    if (!size.x || frameNum % (q === 2 ? 2 : 4) === 0) {
+    if (!size.x || frameNum % (busy?5:q===2?2:4) === (busy?1:0)) {
       const p = player;
       rearCam.position.set(p.x, p.y + 1.38, p.z);
       rearCam.lookAt(p.x - sin(p.yaw) * 25, p.y + 0.9 - 25 * (p.pitch || 0), p.z + cos(p.yaw) * 25);

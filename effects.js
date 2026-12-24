@@ -35,16 +35,30 @@ for (let m of [fxCubes, mist]) {
   m.frustumCulled = false;
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);
 }
-const spareParticles = [];
+// Preallocate a bounded pool so pileups never shift a full array or allocate bursts.
+const spareParticles = Array.from({length:210},()=>({}));
+let recycleParticle=0;
+function debrisScale(){
+  const base=[.47,.71,.88][profile.quality]||.7;
+  return base*(player.frameTime>.026?.65:1)*(particles.length>80?.55:1);
+}
 function puff(x, y, z, color, r, life, kind = 'smoke', dx = 0, dy = 0, dz = 0) {
-  const a = particles.length >= 210 ? particles.shift() : spareParticles.pop() || {};
+  const limit=player.frameTime>.032?78:[92,135,190][profile.quality]||135;
+  let a;
+  if(particles.length>=limit){
+    if(kind==='trail'||kind==='smoke')return;
+    a=particles[recycleParticle++%particles.length];
+  }else{
+    a=spareParticles.pop()||{};
+    particles.push(a);
+  }
   a.x = x; a.y = y; a.z = z; a.color = color; a.r = r;
   a.life = a.max = life; a.kind = kind; a.dx = dx; a.dy = dy; a.dz = dz;
   a.floor=y-.6;
-  particles.push(a);
 }
 function rupture(a, fire = false) {
-  for (let i = 0; i < (fire ? 64 : 17); i++) {
+  const count=Math.ceil((fire?46:14)*debrisScale());
+  for (let i = 0; i < count; i++) {
     let c = fire && i % 2 ? 'flame' : i % 5 ? 'spark' : 'part',
       side = (Math.random() - 0.5) * 17;
     puff(
@@ -67,6 +81,7 @@ function rupture(a, fire = false) {
 }
 function impact(speed, other, wall = false) {
   if (explosion || speed < 4) return;
+  if(speed>12)ext.impactLoad=.78;
   // Every struck vehicle has its own damage state, independent of player immunity.
   if (other && !other.destroyed) {
     const previous = other.damage || 0;
@@ -84,7 +99,8 @@ function impact(speed, other, wall = false) {
   hitWait = 0.61;
   if(speed>22){
     if(profile.cinema && !calm && !race)ext.shock=min(1,speed/40);
-    for(let i=0;i<min(28,speed*.65);i++){
+    const shards=Math.ceil(min(17,speed*.46)*debrisScale());
+    for(let i=0;i<shards;i++){
       const x=player.x+1.5*sin(player.yaw),z=player.z-1.5*cos(player.yaw);
       puff(x,player.y+.83,z,i%3?0xabdfff:0xe5ffff,.06+Math.random()*.11,
         .65+Math.random()*.59,'glass',Math.random()*15-7.5,2+Math.random()*6,Math.random()*15-7.5);
