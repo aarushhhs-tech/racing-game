@@ -214,10 +214,10 @@ const finishPass = new T.ShaderMaterial({
     velocity: { value: 0 },
     time: { value: 0 },
     drops: { value: 0 },
-    flash: { value: 0 },
+    shock: { value: 0 }, flash: { value: 0 },
   },
   vertexShader: vertex,
-  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow,rearImage; uniform vec2 rearSize; uniform vec2 px; uniform float strength,velocity,time,drops,flash;
+  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow,rearImage; uniform vec2 rearSize; uniform vec2 px; uniform float strength,velocity,time,drops,flash,shock;
  float rnd(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
  void main(){vec2 off=tex-.5;float edge=length(off);
  vec2 uv=tex;
@@ -257,6 +257,7 @@ const finishPass = new T.ShaderMaterial({
  // cool shadows, warm highlights
  float lum=dot(c,vec3(.3,.59,.11));
  c*=mix(vec3(.92,1.,1.14),vec3(1.09,1.,.94),smoothstep(.02,.4,lum));
+ c+=shock*edge*edge*vec3(.69,.13,-.11);
  c+=vec3(.05,.07,.13)*flash+drop*vec3(.025,.035,.06);
  c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.08),0.);
  c*=1.06-smoothstep(.26,.75,edge)*.4;
@@ -432,6 +433,7 @@ function render(viewCar, blur = 0) {
     thunderAt = 0;
   }
   const since = worldTime - boltAt;
+  f.shock.value=ext.shock||0;
   f.flash.value =
     profile.storm && profile.cinema && w === 2 && !calm && since >= 0 && since < 1.6
       ? Math.exp(-since * 5)

@@ -669,9 +669,9 @@ function removeCar(car) {
   });
 }
 function pose(car, p, dt) {
-  car.position.set(p.x, (p.y || 0) + 0.012, p.z);
+  car.position.set(p.x, (p.y || 0) + 0.012 + (p.kick?.lift || 0), p.z);
   car.rotation.order = 'YXZ';
-  car.rotation.set((p.pitch || 0) + (p.squat || 0), -p.yaw, p.roll || 0);
+  car.rotation.set((p.pitch || 0) + (p.squat || 0), -p.yaw, (p.roll || 0)+(p.kick?.bank || 0));
   let data = car.userData;
   if (data.chassis) {
     dent(data, p.damage || 0);

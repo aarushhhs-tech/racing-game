@@ -301,6 +301,15 @@ function slideVehicle(a, dt, routed = false) {
   if (routed) { k.x = a.x-x; k.z = a.z-z; k.angle = delta(a.yaw-yaw); }
   const decay = Math.exp(-2.45*dt);
   k.vx *= decay; k.vz *= decay; k.spin *= decay;
+  // Keep the ballistic clock independent of repeated contact impulses.
+  if(k.flight){
+    const f=k.flight;
+    f.time+=dt;
+    const u=min(1,f.time/f.duration);
+    k.lift=4.905*f.time*max(0,f.duration-f.time);
+    k.bank=f.sign*2*PI*u;
+    if(u===1){ k.flight=null; k.bank=k.lift=0; }
+  }
   a.roll = 0.11 * sin(k.age*14) * Math.exp(-2.45*k.age);
   if (k.age > 3 && (!routed || abs(k.x)+abs(k.z)+abs(k.angle)<0.03)) {
     a.kick = null; a.roll = 0;
@@ -431,6 +440,9 @@ function separateCars(a, freeBody) {
     player.v = clamp(player.v - pv*closing*0.46, min(-3,player.v), max(3,player.v));
     if (!freeBody) a.v = max(0,(a.v || 0)+av*impulse*0.35);
     if (!a.hit && !(a.destroyed > 0) && closing > 4) {
+      if(!race && closing>36 && abs(av)<.45 && !k.flight && !obstruction(a.x,a.z,a.y,1,4.6)){
+        k.flight={time:0, duration:clamp(closing*.023,.94,1.19),sign:nx*az-nz*ax>0?1:-1};
+      }
       impact(closing,a);
       if (!race && closing > 18 && !explosion) addHeat(1);
     }
@@ -538,11 +550,28 @@ function patrolTarget(c) {
 }
 function drivePatrol(c,dt) {
   const target=patrolTarget(c), gap=dist(c,target);
-  const bend=delta(angleTo(c,target)-c.yaw);
+  let bend=delta(angleTo(c,target)-c.yaw);
+  // Probe both shoulders before entering a blocked turn.
+  const look=min(gap,4+c.v*.38);
+  let blocked=false;
+  if(look>4 && abs(bend)<1.15){
+    const probe=offset=>{
+      const angle=c.yaw+offset;
+      for(let d=3;d<=look;d+=2)
+        if(obstruction(c.x+sin(angle)*d,c.z-cos(angle)*d,c.y,1.1))return d;
+      return look+2;
+    };
+    if(probe(0)<=look){
+      const left=probe(-.62),right=probe(.62);
+      blocked=max(left,right)<=look;
+      if(left!==right)bend=(left>right?-.68:.68);
+    }
+  }
   const limit=[36,47,40,51][c.slot]+police.heat*2;
   let speed=min(limit,abs(police.last.v)*.93+8+max(0,gap-12)*.26);
   if (!police.seen) speed=min(speed,22,gap*1.4);
   if (gap<5.6 && (!c.side || abs(police.last.v)<5)) speed=0;
+  if(blocked)speed=min(speed,6);
   speed*=clamp(1-abs(bend)*.55,.22,1)*(1-c.damage*.004);
   for (const b of cops) {
     if (b===c || abs(b.y-c.y)>2) continue;

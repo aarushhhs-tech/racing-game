@@ -699,7 +699,9 @@ function driveStep(dt, input) {
   // The handbrake slide builds over a moment instead of snapping to full angle.
   p.bite = approach(p.bite || 0, drift ? 1 : 0, drift ? 4.5 : 8, dt);
   let steering = p.steer * clamp(v / 6, -1, 1);
-  const yawRate = steering * (drift ? max(1.72, steerRate * 1.37) : steerRate);
+  const driftRate=max(1.72, steerRate * 1.37);
+  const yawRate=steering*(race ? (drift ? driftRate : steerRate) :
+    mix(steerRate,driftRate,p.bite)*(1-.22*max(0,-p.drift*steering)));
   p.yaw = delta(p.yaw + yawRate * dt);
   p.drift = approach(
     p.drift,
@@ -909,7 +911,7 @@ function updateView(dt) {
     altitude + (foot ? 1.25 : first ? 1.35 : 0.42) + look * pitch,
     p.z - cos(aim) * look,
   );
-  cam.fov = approach(cam.fov, (foot ? 63 : 62 + ratio * 11) + (p.boost ? 13 : 0) + (W < H ? 13 : 0), 6, dt);
+  cam.fov = approach(cam.fov, (foot ? 63 : 62 + ratio * 11) + (p.boost ? 13 : 0) + 8*(ext.shock||0) + (W < H ? 13 : 0), 6, dt);
   cam.updateProjectionMatrix();
   car.visible = !first && !rear;
   headlight.position.copy(car.position);

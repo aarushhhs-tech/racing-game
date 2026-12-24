@@ -40,6 +40,7 @@ function puff(x, y, z, color, r, life, kind = 'smoke', dx = 0, dy = 0, dz = 0) {
   const a = particles.length >= 210 ? particles.shift() : spareParticles.pop() || {};
   a.x = x; a.y = y; a.z = z; a.color = color; a.r = r;
   a.life = a.max = life; a.kind = kind; a.dx = dx; a.dy = dy; a.dz = dz;
+  a.floor=y-.6;
   particles.push(a);
 }
 function rupture(a, fire = false) {
@@ -81,6 +82,14 @@ function impact(speed, other, wall = false) {
   ext.impact?.(speed);
   shake = min(0.75, speed * 0.016);
   hitWait = 0.61;
+  if(speed>22){
+    if(profile.cinema && !calm && !race)ext.shock=min(1,speed/40);
+    for(let i=0;i<min(28,speed*.65);i++){
+      const x=player.x+1.5*sin(player.yaw),z=player.z-1.5*cos(player.yaw);
+      puff(x,player.y+.83,z,i%3?0xabdfff:0xe5ffff,.06+Math.random()*.11,
+        .65+Math.random()*.59,'glass',Math.random()*15-7.5,2+Math.random()*6,Math.random()*15-7.5);
+    }
+  }
   if (profile.playerDamage) {
     const harm = clamp((speed-3)*(wall ? 0.77 : 1.21)*stats.armor,1,70);
     player.damage = min(100, player.damage + harm);
@@ -176,10 +185,13 @@ function effects(dt) {
     a.y += a.dy * dt;
     a.z += a.dz * dt;
     let mixLife = a.life / a.max;
-    if (a.kind === 'part' || a.kind === 'spark') {
+    if (a.kind === 'part' || a.kind === 'spark' || a.kind==='glass') {
+      if(a.y<a.floor && a.dy<0){
+        a.y=a.floor;a.dy*=-.36;a.dx*=.68;a.dz*=.68;
+      }
       a.dy -= dt * 16;
       let r = a.r * mixLife;
-      stampObject(fxCubes, a.x, a.y, a.z, r, r * 0.51, r * 2.3, a.color, a.life * 10);
+      stampObject(fxCubes, a.x, a.y, a.z, r, r * (a.kind==="glass"?.1:.51), r * 2.3, a.color, a.life * 10);
     } else {
       let size = a.kind === 'smoke' ? a.r * (2.25 - 1.6 * mixLife) : a.r * mixLife;
       fxMatrix

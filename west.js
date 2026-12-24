@@ -267,7 +267,7 @@
   let dispatch = null;
   const impactBefore = ext.impact;
   ext.impact = (speed) => {
-    impactBefore(speed);
+    impactBefore?.(speed);
     if (race || dispatch || speed < 17 || abs(player.y) > 1) return;
     const road = surface(player);
     if (road.edge > 24) return;

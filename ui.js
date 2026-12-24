@@ -44,7 +44,7 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V19.2</b> <span class="cyan hideSmall"> /  ' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V19.3</b> <span class="cyan hideSmall"> /  ' +
     (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
     '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
@@ -1184,8 +1184,9 @@ function loop(t) {
   clock += dt;
   player.frameTime = dt;
   let input = controls();
+  ext.shock=state==='drive' && !race && !calm && profile.cinema ? max(0,(ext.shock||0)-dt*2.8) : 0;
   if (state === 'drive') {
-    for (let remaining = dt; remaining > 0.000001 && state === 'drive';) {
+    for (let remaining = dt*(1-.64*ext.shock); remaining > 0.000001 && state === 'drive';) {
       let step = min(remaining, 1 / 90);
       worldTime += step;
       simulate(step, input);
