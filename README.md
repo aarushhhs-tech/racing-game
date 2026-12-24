@@ -1,6 +1,6 @@
 # Apex Shift • Afterglow | V18.2 • Port Luma
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=18.2)
 
 ## V18 world update
 
@@ -32,7 +32,7 @@ Run `node tests/districts.cjs --impacts` for placement, lighting, traffic, colli
 - Collision widths and front and rear contact points follow the selected car. Lamp layouts vary by body and exhaust outlets follow engine swaps.
 - Press comma in free roam for wear and service cost. Stop and press period to service the car.
 
-Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
+Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets.
 
 ## Westline
 
@@ -89,7 +89,7 @@ Press **T** or select **City guide** from the main menu. Select **5, 15 or 30 mi
 - **Tonight** has street challenges, paid jobs, badges, an activity log and a separate sandbox. Try tag, demolition derby, hide and seek, highway survival, a kart trial, a runway speed trap or the three-round Underground Cup. Drive a cab, deliver dinner or complete a five-stop courier route. Press X to end a challenge.
 - **Places** gives directions and instant travel to 15 destinations. Look for the club, cinema, arcade, ramen counter and casino. Buy a home to set a new starting location. Explore the South Coast boardwalk and airport, or take the ramp east of Halo Express to the B1 car meet.
 - **Games** has quick rounds of basketball, darts, fishing, bowling, pool, gym training, blackjack and five-card draw. Lucky Gate also offers slots, roulette and simulated race betting. All bets use fictional game cash. Closing an unfinished card hand requires confirming a forfeit.
-- **Workshop** includes engine and suspension tuning, a route builder, a salvage auction, build contracts, local car meets and pink-slip races. Confirming a stake puts the selected spare car at risk if you finish behind the rival. Your starter, current car and custom slot are protected.
+- **Workshop** includes engine and suspension tuning, a route builder, a salvage auction, build contracts, local car meets and pink-slip races. Confirming a stake puts the selected spare car at risk if you finish behind the rival. The M4 and your active car are protected.
 - **Friends** supports private sessions and time codes. A friend can use the code from your best Prism Grand Prix time to challenge it at any time. No account is required.
 - **Sandbox** temporarily unlocks the roster and maxes out upgrades. Return through Tonight or reload to restore your saved career.
 
@@ -103,7 +103,7 @@ Cruise with a purple non-contact car and map marker or challenge a friend on Pri
 
 ## Street career
 
-A new driver starts with $3,500, the four imported cars. All five districts are open to explore. Reputation opens their race series, and a local win unlocks the district boss. Finish a race to earn cash and reputation. Wins pay the full prize.
+A new driver starts with $3,500 and the four imported cars. All five districts are open to explore. Reputation opens their race series, and a local win unlocks the district boss. Finish a race to earn cash and reputation. Wins pay the full prize.
 
 | District | REP | Events | Boss |
 | --- | ---: | --- | --- |
@@ -122,7 +122,7 @@ Press J when a rival invites you to a pop-up race. Finish a career event for the
 
 ## Build your car
 
-The garage has 15 fictional models and a custom slot with eight body styles. Change the engine, paint, wheels, spoiler and underglow under **Customize**. Select black underglow to switch it off. **Upgrade** opens Kai Works, also accessible in the city. Each car has three levels of engine, turbo, tires, nitro, brakes and armor. At zero health your car explodes and you get a free tow and repair. Wrecking ends a race.
+Choose one of four imported cars. **Customize** lets you swap engines and change underglow. Some cosmetic settings do not affect the imported body meshes. Select black underglow to switch it off. **Upgrade** opens Kai Works, also accessible in the city. Each car has three levels of engine, turbo, tires, nitro, brakes and armor. At zero health your car explodes and you get a free tow and repair. Wrecking ends a race.
 
 Open **T → Workshop → Engine lab** to adjust bore, stroke, compression, exhaust, gear lengths, final drive, ride height and camber. Add a wrap, wide arches and a license plate. Power, weight and dyno curves are simplified gameplay estimates. Test your setup at Aero Strip or try the $5,000 junkyard challenge.
 
