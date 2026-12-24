@@ -26,3 +26,5 @@ Models packaged as embedded GLB data, scaled and reoriented in game with wheel p
 - [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) by ChevroletSS (https://sketchfab.com/ChevroletSS), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
 Kenney Road Kit (CC0, kenney.nl) supplies highway gantries, service lanes and work barriers. Quaternius Stylized Nature MegaKit (CC0, quaternius.com) supplies Pine 5 and Medium Rock 1. Geometry normalized and repacked for instancing.
+
+[Low Poly Vehicles Pack](https://sketchfab.com/3d-models/low-poly-vehicles-pack-8c35034372414310b004daee4a579315) by [Ryze3D](https://sketchfab.com/Ryze3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Five cars isolated, simplified, resized, recolored and repacked for civilian traffic.

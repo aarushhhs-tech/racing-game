@@ -247,6 +247,16 @@ function intersectsCourse(a) {
     if (closest(a, path.points[k - 1], path.points[k]).d < 19) return true;
   return false;
 }
+// Decode once per model. The existing pool owns AI, impacts, lights and damage state.
+const fleetParts = (window.trafficKit || []).map(parts => parts.map(([vertices, colors]) => {
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(bytes(vertices).buffer),3));
+  g.setAttribute('color', new T.BufferAttribute(bytes(colors),3,true));
+  g.computeVertexNormals();
+  return g;
+}));
+const fleetTrim = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
 const trafficModels = Array.from({ length: 20 }, (_, i) => {
   const c = vehicle(
     {
@@ -255,7 +265,16 @@ const trafficModels = Array.from({ length: 20 }, (_, i) => {
     },
     false,
   );
-  if (i % 7 === 0) box(c, 0, 1.425, 0, 0.62, 0.17, 0.21, 0xffce41, false);
+  const variant = i%7===0 ? 4 : i%4;
+  if (fleetParts[variant]) {
+    c.clear();
+    c.userData.variant = variant;
+    fleetParts[variant].forEach((geo,j) => {
+      const part = mesh(c,geo,j ? c.userData.paint : fleetTrim);
+      part.layers.set(1);
+    });
+    for (const side of [-1,1]) box(c,side*.70,.48,2.18,.28,.13,.035,c.userData.tails);
+  } else if (i % 7 === 0) box(c, 0, 1.425, 0, 0.62, 0.17, 0.21, 0xffce41, false);
   c.visible = false;
   return c;
 });

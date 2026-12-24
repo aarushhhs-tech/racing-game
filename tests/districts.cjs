@@ -42,7 +42,7 @@ for (const filename of [
   'assets/kit.js','assets/scenery.js','citykit.js','world.js',
   'expansion.js',
   'game.js',
-  'life.js',
+  'assets/traffic.js', 'life.js',
   'effects.js',
   ...(process.argv.includes('--impacts') ? ['district.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
 ]) {
@@ -52,6 +52,7 @@ for (const filename of [
 }
 
 vm.runInContext(`
+  assert.equal(new Set(trafficModels.map(m=>m.userData.variant)).size,5);
   assert.equal(kitQueue.size,0);
   for(const prefix of ['s:building','s:tree','i:building','c:building','road-','sign-highway','Pine_50','Rock_','construction-']){
     const n=Object.entries(counts).reduce((sum,[k,v])=>sum+(k.startsWith(prefix)?v:0),0);
