@@ -2,6 +2,67 @@
 // Real car models. Only imported bodies are displayed.
 const carModels = { 'BMW M5 CS': 'm5', 'BMW M4 Competition': 'm4', 'Mercedes-AMG GT R': 'amg', 'Porsche 911 GT3': 'porsche', police: 'police' };
 const modelCache = {};
+// Combine static opaque panels once per import. Keep glass sortable and wheel
+// hierarchies intact so every instance can steer and spin independently.
+function batchBody(root,id) {
+  root.updateMatrixWorld(true);
+  const center=new T.Box3().setFromObject(root,true).getCenter(new V());
+  const groups=new Map(), inverse=root.matrixWorld.clone().invert();
+  root.traverseVisible(o=>{
+    if(!o.isMesh || o.isSkinnedMesh || o.material.transparent || !o.geometry.index ||
+        o.geometry.groups.length || o.morphTargetInfluences) return;
+    let axle='';
+    for(let n=o;n!==root;n=n.parent) if(/wheel|tyre|tire|rim/i.test(n.name)){
+      if(id!=='m5')return;
+      const p=new T.Box3().setFromObject(o,true).getCenter(new V()).sub(center);
+      axle='wheel'+Number(p.x>0)+Number(p.z>0);
+      break;
+    }
+    const a=o.geometry.attributes;
+    const key=axle+o.material.uuid+Object.keys(a).sort().map(k=>k+a[k].itemSize).join('/');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(o);
+  });
+  for(const [key,list] of groups){
+    if(list.length<3)continue;
+    const total=list.reduce((n,o)=>n+o.geometry.attributes.position.count,0);
+    const merged=new T.BufferGeometry(), indices=[];
+    for(const [k,a] of Object.entries(list[0].geometry.attributes))
+      merged.setAttribute(k,new T.BufferAttribute(new Float32Array(total*a.itemSize),a.itemSize));
+    let base=0;
+    for(const o of list){
+      const g=o.geometry, mat=inverse.clone().multiply(o.matrixWorld);
+      const flip=mat.determinant()<0;
+      const idx=g.index;
+      for(let i=0;i<idx.count;i+=3)indices.push(base+idx.getX(i),base+idx.getX(i+(flip?2:1)),base+idx.getX(i+(flip?1:2)));
+      const temp=new T.BufferGeometry();
+      for(const [k,a] of Object.entries(g.attributes)){
+        const size=a.itemSize, data=merged.attributes[k].array.subarray(base*size,(base+a.count)*size);
+        for(let i=0;i<a.count;i++){
+          data[i*size]=a.getX(i);
+          if(size>1)data[i*size+1]=a.getY(i);
+          if(size>2)data[i*size+2]=a.getZ(i);
+          if(size>3)data[i*size+3]=a.getW(i)*(flip&&k==='tangent'?-1:1);
+        }
+        temp.setAttribute(k,new T.BufferAttribute(data,size));
+      }
+      temp.applyMatrix4(mat);
+      base+=g.attributes.position.count;
+    }
+    merged.setIndex(indices);
+    const mesh=new T.Mesh(merged,list[0].material);
+    if(key.startsWith('wheel'))mesh.name=key.slice(0,7);
+    root.add(mesh);
+    for(const o of list){
+      let node=o;
+      while(node!==root && !node.children.length){
+        const parent=node.parent;
+        node.removeFromParent();node=parent;
+      }
+    }
+  }
+  return root;
+}
 {
   const room = new T.Scene();
   room.background = new T.Color(0x333a66);
@@ -41,7 +102,7 @@ function loadModel(id) {
     s.onload = () => {
       try {
       const bytes = Uint8Array.from(atob(APEX_MODELS[id]), (c) => c.charCodeAt(0));
-      new GLTFLoader().parse(bytes.buffer, '', (g) => ok(g.scene), fail);
+      new GLTFLoader().parse(bytes.buffer, '', (g) => {try {ok(id==="police"?g.scene:batchBody(g.scene,id));delete APEX_MODELS[id];}catch(e){fail(e);}}, fail);
       } catch (error) { fail(error); }
     };
     s.onerror = fail;

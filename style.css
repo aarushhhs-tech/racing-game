@@ -973,3 +973,36 @@ body,button,input,select,textarea,#menu button,#menu .row,#menu .eyebrow,#menu s
   button:hover { scale: 1.035; filter: brightness(1.15); }
   button:active { scale: .96; }
 }
+
+/* Nightfall */
+#loading {
+  background: radial-gradient(ellipse at 45% 90%, #203760, transparent 64%), linear-gradient(130deg,#060918,#130e28);
+  font: 700 12px monospace;
+  letter-spacing: .12em;
+}
+#loading:after {
+  content: '';
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #6bfafa 34%, #fe659b 66%,transparent);
+}
+#menu.home .brand b {
+  background: linear-gradient(175deg,#edffff 0%,#41fcf9 32%,#18abe7 88%);
+  color: transparent;
+  background-clip: text;
+  padding-bottom:.08em;
+}
+#menu.home .nav button:not(:first-child) {
+  background: linear-gradient(100deg, #0b1027eb,#101830b8);
+  border-left: 2px solid #5ef9f789;
+}
+#menu.home .nav button:not(:first-child):is(:hover,:focus-visible) {
+  background:#164261;
+  color:white;
+  border-left-color:#ff85b9;
+}
+@media(prefers-reduced-motion:no-preference) {
+  #loading:after {animation: sweep 1.4s infinite ease-in-out alternate}
+  #menu.home .brand, #menu.home .subtitle { animation: arrival .42s ease-out both }
+  @keyframes arrival {from {opacity:0;translate:-16px 0}to {opacity:1;translate:0 0}}
+  @keyframes sweep {from {transform:scaleX(.28);opacity:.5}to {transform:scaleX(1);opacity:1}}
+}
