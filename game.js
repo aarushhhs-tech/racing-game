@@ -163,6 +163,7 @@ function place(p, yaw = p.yaw || 0) {
     v: 0,
     load: 0,
     drift: 0,
+    bite: 0, rollV: 0, squat: 0, squatV: 0,
     steer: 0,
     roll: 0,
     pitch: p.pitch || 0,
@@ -560,11 +561,12 @@ function chainAdd(n) {
 }
 function chainStep(dt) {
   const p = player;
-  if (p.damage !== chain.damage) {
-    if (p.damage > chain.damage && chain.points >= 100) awardFX('Chain lost');
+  // Only new damage breaks the chain. A repair just updates the reference.
+  if ((p.hits || 0) > chain.damage) {
+    if (chain.points >= 100) awardFX('Chain lost');
     chain.points = 0;
-    chain.damage = p.damage;
   }
+  chain.damage = p.hits || 0;
   if (abs(p.drift) > 0.14 && p.v > 7) chainAdd(dt * p.v * 5);
   if (!chain.points || (chain.idle += dt) < 2.5) return;
   const cash = round(chain.points * chainMult() * 0.15);
@@ -607,7 +609,7 @@ function driveStep(dt, input) {
   if (p.launch === 1) p.surge = 0.85;
   else p.surge = max(0, (p.surge || 0) - dt);
   let drift = input.drift && v > 7,
-    boost = input.boost && boostLeft > 0 && gas > 0.2 && v >= 0;
+    boost = input.boost && boostLeft > 0 && gas > 0.2 && v >= 0 && !staging && !p.burnout;
   // Assist only on sharp, marked bends. Boost, handbrake and manual braking override it.
   let turnInfo =
     race && profile.assist !== false && v > 11 && !brake && !boost && !drift ? approachingTurn() : null;
@@ -619,12 +621,14 @@ function driveStep(dt, input) {
   p.brake = !!(brake || drift);
   if (boost) boostLeft = max(0, boostLeft - dt);
   const ratios = profile.garage[profile.car].tune?.gears;
+  const lastGear = p.gear;
   if (!gearbox)
     p.gear = clamp(
       forwardRatios.findIndex((r, i) => speed < stats.maxV * r * (ratios?.[i] || 1) * 0.94) + 1 || 6,
       1,
       6,
     );
+  if (p.gear !== lastGear && speed > 4) ext.rumble?.(0.16, 60);
   let cap = stats.maxV * forwardRatios[p.gear - 1] * (ratios?.[p.gear - 1] || 1);
   p.rpm = stats.redline * clamp(speed / cap + (speed < 3 ? 0.13 + gas * 0.11 : 0), 0.14, 1);
   if (race) race.shiftTime = max(0, race.shiftTime - dt);
@@ -676,18 +680,37 @@ function driveStep(dt, input) {
   const transfer = clamp(-(p.load || 0) * 2, -0.075, 0.1);
   if (!race || mode) steerRate *= 1 + transfer - (mode === 3 ? 0.15 * gas * min(speed / 22, 1) : 0);
   if (gearbox && !manual) steerRate *= 0.4;
+  // Tyre limit: ask for more cornering than the tyres have and the car washes wide gradually.
+  const free = !race && !drift;
+  const limit = 24 * stats.grip * feel.grip * (profile.weather === 2 ? 0.78 : 1) * (1 + speed / 220);
+  const over = free ? clamp((abs(p.steer) * steerRate * speed) / limit - 0.8, 0, 0.6) : 0;
+  steerRate *= 1 - over * (mode === 1 ? 0.12 : mode === 2 ? 0.34 : 0.22);
+  // Throttle in a corner: rear drive steps out, front drive pushes, all-wheel drive stays planted.
+  const throttle = free && v > 6 ? gas * abs(p.steer) * clamp(1 - speed / 48, 0, 1) : 0;
+  if (mode === 2) steerRate *= 1 - throttle * 0.16;
+  const slide = throttle * (mode === 1 ? 0.2 : mode === 0 ? 0.07 : 0) + (mode === 1 ? over * 0.12 : 0);
+  // The handbrake slide builds over a moment instead of snapping to full angle.
+  p.bite = approach(p.bite || 0, drift ? 1 : 0, drift ? 4.5 : 8, dt);
   let steering = p.steer * clamp(v / 6, -1, 1);
   const yawRate = steering * (drift ? max(1.72, steerRate * 1.37) : steerRate);
   p.yaw = delta(p.yaw + yawRate * dt);
   p.drift = approach(
     p.drift,
-    (drift ? [0.57, 0.71, 0.43, 0.32][mode] : !flowing ? 0.048 : mix(0.04, 0.062, clamp(speed / 42, 0, 1))) *
+    (drift
+      ? mix(0.42, [0.57, 0.71, 0.43, 0.32][mode], p.bite)
+      : (!flowing ? 0.048 : mix(0.04, 0.062, clamp(speed / 42, 0, 1))) + slide) *
       p.steer *
       (profile.weather === 2 ? 1.13 : 1),
     p.steer * p.drift < 0 ? 8.4 : drift ? 4.4 : 6.5,
     dt,
   );
-  p.roll = approach(p.roll, p.steer * min(0.06, speed * 0.002), 6, dt);
+  const spring = (key, target) => {
+    const step = min(dt, 0.033);
+    p[key + 'V'] = (p[key + 'V'] || 0) + ((target - (p[key] || 0)) * 90 - (p[key + 'V'] || 0) * 9) * step;
+    p[key] = (p[key] || 0) + p[key + 'V'] * step;
+  };
+  spring('roll', p.steer * min(0.095, speed * 0.003));
+  spring('squat', clamp((p.load || 0) * 1.1, -0.055, 0.03));
   if (abs(p.drift) > 0.17 && v > 7) {
     refill(dt * 0.8, 'Drift');
     if (race?.e.type === 'Drift') race.score += abs(p.drift) * v * dt * 68;

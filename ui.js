@@ -30,6 +30,8 @@ function toast(text, duration = 2) {
   clearTimeout(toastID);
   $('toast').hidden = false;
   $('toast').textContent = text;
+  if (!calm)
+    $('toast').animate([{ opacity: 0, translate: '0 -14px' }, { opacity: 1, translate: '0 0' }], 220);
   toastID = setTimeout(() => ($('toast').hidden = true), duration * 1000);
 }
 function btn(action, label, cls = '', attr = '') {
@@ -403,6 +405,11 @@ function openMenu(next) {
   keys = {};
   state = next;
   refresh();
+  if (!calm)
+    menu.animate(
+      [{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }],
+      { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' },
+    );
   ext.opened?.(next);
   soundStep();
 }
@@ -411,6 +418,7 @@ function menuOff() {
   menu.className = '';
   menu.innerHTML = '';
   hud.hidden = false;
+  if (!calm) hud.animate([{ opacity: 0 }, { opacity: 1 }], 350);
   cam.clearViewOffset();
   frameNum = 0;
   focusIndex = -1;

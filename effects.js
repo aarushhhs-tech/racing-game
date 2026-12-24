@@ -68,7 +68,9 @@ function impact(speed, other, wall = false) {
   ext.impact?.(speed);
   shake = min(0.75, speed * 0.016);
   hitWait = 0.61;
+  // Accumulate collision damage; relaxed mode still bypasses impacts.
   player.damage = min(100, player.damage + harm);
+  player.hits = (player.hits || 0) + 1;
   if (other) {
     other.damage = min(100, (other.damage || 0) + harm * 1.65);
     if (other.damage >= 100 && other.path) {
@@ -256,6 +258,25 @@ function tone(hz, duration) {
   o.start();
   o.stop(t + duration);
 }
+// Extra engine layers: a deep rumble under the main tone and a growl that opens up with revs.
+let layers,
+  heardGear = 1,
+  shiftDip = 0;
+function engineLayers() {
+  const voice = (type, level, output) => {
+    const o = audioCtx.createOscillator(),
+      g = audioCtx.createGain();
+    o.type = type;
+    g.gain.value = level;
+    o.connect(g).connect(output);
+    o.start();
+    return { o, g };
+  };
+  const filter = audioCtx.createBiquadFilter();
+  filter.Q.value = 4;
+  filter.connect(motorGain);
+  return { filter, sub: voice('sine', 1.3, motorGain), growl: voice('sawtooth', 0.3, filter) };
+}
 function soundStep() {
   if (!audioCtx) return;
   ext.sound?.();
@@ -274,12 +295,26 @@ function soundStep() {
           ? 'square'
           : 'sawtooth';
   if (engineTone.type !== timbre) engineTone.type = timbre;
-  set(motorGain.gain, active && !foot ? (0.025 + player.rpm * 0.000003) * [1, 1.32, 0.6][pipe] : 0);
+  layers ??= engineLayers();
+  // A short drop in volume makes each gear change audible.
+  if (player.gear !== heardGear) shiftDip = t + 0.12;
+  heardGear = player.gear;
+  set(
+    motorGain.gain,
+    active && !foot ? (0.033 + player.rpm * 0.000004) * [1, 1.32, 0.6][pipe] * (t < shiftDip ? 0.35 : 1) : 0,
+  );
   set(
     engineTone.frequency,
     ([44, 39, 29, 24, 50, 54, 64, 78][profile.garage[profile.car].e] + (player.rpm * stats.cyl) / 240) *
       (1 + 0.0025 * sin(clock * 29)),
   );
+  const pitch =
+    [44, 39, 29, 24, 50, 54, 64, 78][profile.garage[profile.car].e] + (player.rpm * stats.cyl) / 240;
+  const pull = clamp((player.load || 0) * 30, 0, 1);
+  set(layers.sub.o.frequency, pitch * 0.5);
+  set(layers.growl.o.frequency, pitch * 1.505);
+  set(layers.growl.g.gain, 0.18 + pull * 0.5);
+  set(layers.filter.frequency, 250 + player.rpm * 0.16 + pull * 600);
   set(
     windGain.gain,
     active ? 0.00053 * abs(player.v) + abs(player.drift) * 0.19 + [0, 0.014, 0.044, 0][profile.weather] : 0,

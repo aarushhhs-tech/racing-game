@@ -220,7 +220,7 @@ function resize() {
   W = innerWidth;
   H = innerHeight;
   let q = profile.quality,
-    ratio = min(devicePixelRatio, [0.72, 1, 1.5][q], Math.sqrt([700000, 1600000, 2900000][q] / (W * H)));
+    ratio = min(devicePixelRatio, [0.72, 1, 1.5][q], Math.sqrt([700000, 1600000, 2900000][q] / (W * H))) * (ext.scale || 1);
   let w = round(W * ratio),
     h = round(H * ratio);
   renderer.setSize(w, h, false);

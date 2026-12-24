@@ -963,3 +963,9 @@ body,button,input,select,textarea,#menu button,#menu .row,#menu .eyebrow,#menu s
  #hud #speed{font-size:36px}
  #menu .subtitle{letter-spacing:.24em}
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: scale .14s ease, filter .14s ease; }
+  button:hover { scale: 1.035; filter: brightness(1.15); }
+  button:active { scale: .96; }
+}

@@ -50,20 +50,31 @@
     $('split').innerHTML = '<b>' + title + '</b> ' + small;
     flick($('split'), 'pulse');
   }
+  let busyUntil = 0,
+    busyPower = 0;
   function vibrate(size = 0.28, duration = 90) {
     if (!gamepadActive || !profile.vibration) return;
+    // Stronger and longer than before. A weak buzz never cuts off a bigger hit.
+    const power = clamp(size * 2 + 0.15, 0, 1),
+      now = performance.now();
+    if (now < busyUntil && power < busyPower) return;
+    duration *= 1.7;
+    busyUntil = now + duration;
+    busyPower = power;
     try {
       let a = controllers.active?.vibrationActuator;
       a?.playEffect('dual-rumble', {
         duration,
-        weakMagnitude: clamp(size * 1.25, 0, 1),
-        strongMagnitude: size,
+        weakMagnitude: clamp(power * 1.2, 0, 1),
+        strongMagnitude: power,
       })?.catch(() => {});
     } catch {}
   }
   ext.rumble = vibrate;
   ext.impact = (v) => {
-    vibrate(min(1, v / 42), 180);
+    vibrate(min(1, v / 30), 320);
+    // A second thud after heavy crashes.
+    if (v > 18) setTimeout(() => vibrate(0.5, 140), 620);
     if (profile.cinema) flick($('fxedge'), 'impact');
   };
   function reel() {

@@ -358,6 +358,7 @@
           } else {
             a.damage += clamp(abs(player.v) * 1.82, 10, 75);
             player.damage += clamp(21 - abs(player.v) * 0.53, 3, 20);
+            player.hits = (player.hits || 0) + 1;
             player.v *= -0.37;
             shake = 0.44;
             rupture(a, a.damage >= 100);
