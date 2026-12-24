@@ -87,7 +87,7 @@ function impact(speed, other, wall = false) {
   }
   player.hits = (player.hits || 0) + 1;
   rupture(player, player.damage >= 100);
-  noise(player.damage >= 100 ? 1.38 : 0.29, 0.39);
+  if (!ext.roadCue?.(7,min(.88,speed*.023))) noise(player.damage >= 100 ? 1.38 : 0.29, 0.39);
   if (player.damage >= 100) {
     explosion = 2.4;
     player.v = 0;
@@ -290,7 +290,8 @@ function engineLayers() {
 function soundStep() {
   if (!audioCtx) return;
   ext.sound?.();
-  let active = profile.sound && state === 'drive' && !explosion,
+  const sampled = ext.engineAudio?.();
+  let active = !sampled && profile.sound && state === 'drive' && !explosion,
     t = audioCtx.currentTime;
   function set(p, a) {
     p.setTargetAtTime(a, t, 0.055);

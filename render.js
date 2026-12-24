@@ -428,7 +428,7 @@ function render(viewCar, blur = 0) {
   }
   if (!profile.storm || w !== 2) thunderAt = 0;
   if (thunderAt && worldTime > thunderAt) {
-    noise(1.8, 0.16);
+    if (!ext.roadCue?.(11,.55)) noise(1.8, 0.16);
     thunderAt = 0;
   }
   const since = worldTime - boltAt;

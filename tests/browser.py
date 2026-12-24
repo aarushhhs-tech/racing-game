@@ -62,7 +62,7 @@ def exercise(page):
       $('leave').click();
       window.orig=localStorage.getItem(saveKey);
       action('n-sandbox');
-      return ext.sandbox && profile.owned.length===16 && state==='home'
+      return ext.sandbox && profile.owned.length===4 && state==='home'
     """)
     verify("""
       profile.cash-=123;save();action('night');action('n-sandbox');

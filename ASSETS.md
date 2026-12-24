@@ -35,3 +35,6 @@ Nearby pedestrians use adapted heads and torsos from the Quaternius Universal Ba
 [Poly Haven](https://polyhaven.com/) CC0 assets. Asphalt 04 (albedo, normal and roughness), Asphalt Pit Lane, Concrete Wall 004 and Brick Wall 001 are resized for web use. Modern Buildings Night, Urban Street 01 and Night Bridge use downsampled RGBE data for reflections.
 
 Poly Haven CC0 scenery includes Metal Tool Chest, Metal Toolbox, Fire Hydrant, Metal Trash Can and Barrel 03, simplified and vertex-colored in Blender. Custom street fronts, tunnels, palms, ships, bridge cables, villa terraces and pit fixtures were built for Port Luma.
+
+### Nightfall sound
+The thirteen effects in assets/road-audio.js were generated with OpenAI Sound and edited for this game. Engine sounds are stylized approximations. They are not manufacturer recordings.
