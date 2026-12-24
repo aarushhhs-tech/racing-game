@@ -6,6 +6,20 @@
   const canopies = new T.InstancedMesh(new T.CylinderGeometry(0.08, 0.69, 0.245, 10), lit, 200);
   canopies.frustumCulled = false;
   canopies.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  // Near spectators share four instanced meshes driven by the same pose as distant walkers.
+  const details = {};
+  for (const [key,src] of Object.entries(window.crowdKit || {})) {
+    const geo = new T.BufferGeometry();
+    const positions = new Float32Array(Uint8Array.from(atob(src), c=>c.charCodeAt(0)).buffer);
+    geo.setAttribute('position',new T.BufferAttribute(positions,3));
+    geo.computeVertexNormals();
+    const group = new T.InstancedMesh(geo,lit,36);
+    group.count=0;
+    group.frustumCulled=false;
+    group.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    details[key]=group;
+    scene.add(group);
+  }
   const fabric = [0xff3856, 0x203458, 0x1cbbdf, 0xffbf37, 0x965fc7];
   scene.add(body, canopies);
   let hornUntil = 0;
@@ -89,8 +103,8 @@
     dummy.scale.setScalar(scl);
     dummy.updateMatrix();
     base.copy(dummy.matrix);
-    function piece(x, y, z, X, Y, Z, w, c, depth = w) {
-      let i = body.count++;
+    function piece(x, y, z, X, Y, Z, w, c, depth = w, target=body) {
+      let i = target.count++;
       dir.set(X - x, Y - y, Z - z);
       let len = dir.length();
       spin.setFromUnitVectors(up, dir.normalize());
@@ -99,12 +113,21 @@
         spin,
         dummy.scale.set(w, len, depth),
       ).premultiply(base);
-      body.setMatrixAt(i, m);
-      body.setColorAt(i, tempColor.set(c));
+      target.setMatrixAt(i, m);
+      target.setColorAt(i, tempColor.set(c));
     }
     let sway = dance ? 0.092 * sin(t * 3) : 0;
+    const shape=k%2 ? 'Male' : 'Female';
+    const detailed=d<22 && details[shape+'face']?.count<36;
+    if (detailed) {
+      piece(0,hips-.07,0,sway,hips+.58,-lean,.45,top,.30,details[shape+'shirt']);
+      piece(sway,hips+.50,-lean,sway,hips+.88,-lean-.035,.25,skinTone,.26,details[shape+'face']);
+      for(const side of [-1,1])
+        piece(sway+side*.047,hips+.731,-lean-.139,sway+side*.047,hips+.751,-lean-.139,.022,0x281e25);
+    } else {
     piece(0, hips - 0.05, 0, sway, hips + 0.55, -lean, k % 5 === 1 ? 0.51 : 0.444, top, 0.31);
     piece(sway, hips + 0.55, -lean, sway, hips + 0.858, -lean - 0.035, 0.264, skinTone, 0.253);
+    }
     piece(sway, hips + 0.76, -lean - 0.024, sway, hips + 0.92, -lean - 0.025, 0.283, hair[k % 5], 0.276);
     if (near) {
       if (k % 4 === 0)
@@ -113,10 +136,10 @@
       // Belt, collar, nose and ears.
       piece(0, hips - 0.045, 0, 0, hips + 0.025, -lean * 0.1, 0.455, 0x17131d, 0.32);
       piece(sway, hips + 0.52, -lean, sway, hips + 0.575, -lean, 0.3, 0xe8e6ef, 0.29);
-      piece(sway, hips + 0.69, -lean - 0.15, sway, hips + 0.75, -lean - 0.17, 0.04, skinTone);
-      for (const s of [-1, 1]) piece(sway + s * 0.145, hips + 0.68, -lean, sway + s * 0.145, hips + 0.75, -lean, 0.035, skinTone);
+      if (!detailed) piece(sway, hips + 0.69, -lean - 0.15, sway, hips + 0.75, -lean - 0.17, 0.04, skinTone);
+      if (!detailed) for (const s of [-1, 1]) piece(sway + s * 0.145, hips + 0.68, -lean, sway + s * 0.145, hips + 0.75, -lean, 0.035, skinTone);
       if (k % 3 === 0) piece(0, hips + 0.112, 0.22, sway, hips + 0.507, 0.221 - lean, 0.35, 0x222637, 0.173);
-      piece(sway - 0.1, hips + 0.715, -lean - 0.15, sway + 0.1, hips + 0.715, -lean - 0.15, 0.045, 0x1a1522);
+      if (!detailed || k%5===0) piece(sway - 0.1, hips + 0.715, -lean - 0.15, sway + 0.1, hips + 0.715, -lean - 0.15, 0.045, 0x1a1522);
     }
     const covered =
       (profile.weather === 2 || (profile.weather === 1 && k % 2)) &&
@@ -204,6 +227,7 @@
       );
   }
   ext.people = (dt, view) => {
+    for (const group of Object.values(details)) group.count=0;
     body.count = canopies.count = 0;
     for (const collection of [citizens, townies])
       for (let a of collection) {
@@ -287,6 +311,10 @@
     if (canopies.count) {
       canopies.instanceMatrix.needsUpdate = true;
       canopies.instanceColor.needsUpdate = true;
+    }
+    for (const group of Object.values(details)) if (group.count) {
+      group.instanceMatrix.needsUpdate=true;
+      group.instanceColor.needsUpdate=true;
     }
     body.instanceMatrix.needsUpdate = true;
     if (body.instanceColor) body.instanceColor.needsUpdate = true;

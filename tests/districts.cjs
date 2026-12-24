@@ -44,7 +44,7 @@ for (const filename of [
   'game.js',
   'assets/traffic.js', 'life.js',
   'effects.js',
-  ...(process.argv.includes('--impacts') ? ['district.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
+  ...(process.argv.includes('--impacts') ? ['district.js','assets/people.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
 ]) {
   if(filename==="street.js")vm.runInContext("ext.sheets={}",context);
   if(filename==='world.js')vm.runInContext('const KIT=window.KIT; const kitOriginal=kitPlace;kitPlace=(n,...args)=>{counts[n]=(counts[n]||0)+1;kitOriginal(n,...args)}',context);
