@@ -15,7 +15,7 @@ const modelCache = {};
 function loadModel(id) {
   return (modelCache[id] ||= new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = 'models/' + id + '.js';
+    s.src = 'models/' + id + '.js?v=18.1';
     s.onload = () => {
       try {
       const bytes = Uint8Array.from(atob(APEX_MODELS[id]), (c) => c.charCodeAt(0));
