@@ -7,7 +7,10 @@ const modelCache = {};
   room.background = new T.Color(0x333a66);
   for (const [x, y, z, c] of [[0, 8, 0, 0xffffff], [-9, 2, 0, 0x55ddff], [9, 2, 0, 0xff55aa]])
     mesh(room, cubeGeo, new T.MeshBasicMaterial({ color: c }), x, y, z).scale.set(6, 1, 6);
-  scene.environment = new T.PMREMGenerator(renderer).fromScene(room, 0.05).texture;
+  const reflections = new T.PMREMGenerator(renderer);
+  scene.environment = reflections.fromScene(room, 0.03).texture;
+  reflections.dispose();
+  for (const panel of room.children) panel.material.dispose();
 }
 function loadModel(id) {
   return (modelCache[id] ||= new Promise((ok, fail) => {

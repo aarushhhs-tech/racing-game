@@ -1,5 +1,5 @@
 # Asset registry (models in use)
-All cars are scaled to 4.5 units long. Collision stays on the game's own per-car boxes. Source: Sketchfab, as recorded in each GLB.
+The five GLB models below are normalized to 4.5 units before the vehicle scale is applied. Collision stays on the game's own per-car boxes. Source: Sketchfab, as recorded in each GLB.
 
 | File | Used for | Author | Licence | Spinning wheels |
 |---|---|---|---|---|
@@ -11,7 +11,6 @@ All cars are scaled to 4.5 units long. Collision stays on the game's own per-car
 
 Wheel rigs detected in a headless browser for the four player cars.
 NC licences forbid commercial use. Credit every author if you publish. Car brand designs and names are trademarks of their makers.
-Not yet integrated: Kenney road kit, low-poly traffic pack (Ryze3D, CC BY 4.0), nature kit, base characters.
 
 assets/kit.js: buildings and trees from Kenney City Kits (Commercial, Suburban, Industrial), CC0, kenney.nl.
 

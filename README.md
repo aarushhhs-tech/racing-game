@@ -1,4 +1,14 @@
-# Apex Shift • Afterglow | V17 Pursuit
+# Apex Shift • Afterglow | V18 • Port Luma
+
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/)
+
+## V18 world update
+
+Enter City to start at Prism Core. Press M to set a route. Drive west into the neon storefronts of Ember Lane or east to the six cargo bays at Breakwater. Follow the western roads out to the residential lanes and forests. For a timed run, choose Quick play → Mesa Park GP.
+
+Ten areas blend different lighting, haze and road reflections as you drive. The game keeps the existing road network and adds Kenney access lanes, highway signs, buildings and work barriers. Nearby pedestrians use adapted Quaternius meshes. Traffic draws from five Ryze3D models. See [asset credits and licence terms](ASSETS.md) for the imported cars and scenery.
+
+Run `node tests/districts.cjs --impacts` for placement, lighting, traffic, collision and pursuit checks. Run `node tests/districts.cjs` for the race simulations. These checks use a mock renderer. Check materials and performance in a WebGL browser.
 
 ## V17 police chases
 
