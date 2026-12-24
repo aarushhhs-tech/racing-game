@@ -76,7 +76,7 @@
       ' OF 6 CITY DIAMONDS</b><p>' +
       escapeHTML(
         now().logs[0] ||
-          'Kai • Find all six gold diamonds to unlock the Sora X. Look near the piers, hill climb and airstrip.',
+          'Kai • Find all six gold diamonds to earn a $10,000 bonus. Look near the piers, hill climb and airstrip.',
       ) +
       '</p></div>'
     );

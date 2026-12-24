@@ -1,9 +1,9 @@
 'use strict';
 const rivalPool = rivalStyles.map((s, i) =>
-  vehicle({ ...profile.garage[[9, 3, 6][i]], color: s.color }, false),
+  vehicle({ ...profile.garage[[1, 2, 3][i]], color: s.color }, false),
 );
 for (let carObj of rivalPool) scene.remove(carObj);
-const chasePool = [9, 11, 4, 8].map((model,i) => {
+const chasePool = [0, 1, 2, 3].map((model,i) => {
   const c = vehicle({ ...profile.garage[model], name: 'police', color: i%2 ? '#334262' : '#171f34' }, false);
   box(c, 0, 1.423, 0, 1.08, 0.095, 0.24, 0x111326);
   for (let s of [-1, 1]) {
@@ -165,7 +165,7 @@ function initLife() {
       let p = { x: i * 140 - 9.66, z, y: 0, yaw: 0 };
       if (dist(home, p) < 50 || surface(p).edge > 0) continue;
       let o = vehicle(
-        { ...profile.garage[pick([1, 4, 9, 12])], color: pick(['#7967df', '#f8d060', '#527db1', '#cc4747']) },
+        { ...profile.garage[0], trafficVariant: pick([0,1,2,3]), color: pick(['#7967df', '#f8d060', '#527db1', '#cc4747']) },
         false,
       );
       pose(o, p, 0);
@@ -257,15 +257,7 @@ const fleetParts = (window.trafficKit || []).map(parts => parts.map(([vertices, 
   return g;
 }));
 const fleetTrim = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-const trafficModels = Array.from({ length: 20 }, (_, i) => {
-  const c = vehicle(
-    {
-      ...profile.garage[[2, 1, 4, 3, 9, 6, 5][i % 7]],
-      color: ['#ffb315', '#8c9db8', '#ef476e', '#5a78eb', '#8ad4cb', '#cfcbce', '#50475d'][i % 7],
-    },
-    false,
-  );
-  const variant = i%7===0 ? 4 : i%4;
+function fleetBody(c,variant) {
   if (fleetParts[variant]) {
     c.clear();
     c.userData.variant = variant;
@@ -274,7 +266,17 @@ const trafficModels = Array.from({ length: 20 }, (_, i) => {
       part.layers.set(1);
     });
     for (const side of [-1,1]) box(c,side*.70,.48,2.18,.28,.13,.035,c.userData.tails);
-  } else if (i % 7 === 0) box(c, 0, 1.425, 0, 0.62, 0.17, 0.21, 0xffce41, false);
+  }
+}
+const trafficModels = Array.from({ length: 20 }, (_, i) => {
+  const c = vehicle(
+    {
+      ...profile.garage[i%4], trafficVariant: i%7===0 ? 4 : i%4,
+      color: ['#ffb315', '#8c9db8', '#ef476e', '#5a78eb', '#8ad4cb', '#cfcbce', '#50475d'][i % 7],
+    },
+    false,
+  );
+  if (c.userData.variant==null) fleetBody(c,i%7===0 ? 4 : i%4);
   c.visible = false;
   return c;
 });

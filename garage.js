@@ -238,7 +238,7 @@
           'Buy a damaged build, spend money on repairs, then sell it. Your personal car stays in the garage.',
         ) +
         rows(
-          ...[3, 2, 6, 9].map((i) =>
+          ...[0, 1, 2, 3].map((i) =>
             tiles('salvage~' + i, carName(i), 'Condition 20% • Fix and flip', money(1000 + i * 320)),
           ),
         )
@@ -267,7 +267,7 @@
     rows(
       tiles('meetgps', 'Set GPS', 'Ramp off the east interchange'),
       tiles('meetgo', 'Visit B1', 'Drive the underground garage'),
-      ...[2, 5, 7, 11].map((i, k) =>
+      ...[0, 1, 2, 3].map((i, k) =>
         tiles(
           'vote~' + k,
           carName(i),
@@ -283,7 +283,7 @@
   s.junkyard = () =>
     card(
       'Budget remaining　' + money(5000 - cost()),
-      'Race a borrowed Pico against three rivals. Changes only apply to this challenge. Cycle each upgrade from 0 to 3.',
+      'Race a borrowed M4 against three rivals. Changes only apply to this challenge. Cycle each upgrade from 0 to 3.',
     ) +
     rows(
       ...['Engine', 'Turbo', 'Tires', 'Nitro'].map((v, i) =>
@@ -294,7 +294,7 @@
           money([960, 1250, 610, 550][i]),
         ),
       ),
-      tiles('run~scrap', 'Start sprint', 'Borrow a Pico • 910 m'),
+      tiles('run~scrap', 'Start sprint', 'Borrow an M4 • 910 m'),
     );
   s.planner = () =>
     card(
@@ -308,11 +308,11 @@
       tiles('run~custom', 'Race', 'Drive this route'),
     );
   s.slips = () => {
-    let spare = profile.owned.filter((i) => i !== 1 && i !== 15 && i !== profile.car);
+    let spare = profile.owned.filter((i) => i !== 0 && i !== profile.car);
     return (
       card(
         'Pink slips',
-        'Choose a spare car. A confirmed loss transfers it to your rival. The starter, custom build and active car are protected.',
+        'Choose a spare car. A confirmed loss transfers it to your rival. The starter and active car are protected.',
       ) +
       rows(
         ...spare.map((i) => tiles('risk~' + i, carName(i), 'Stake this car in a five-block sprint')),

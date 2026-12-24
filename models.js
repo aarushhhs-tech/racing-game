@@ -1,6 +1,6 @@
 'use strict';
-// Real car models. Each loads only when first needed; the old body stays until then, or if loading fails.
-const carModels = { 'Brava CS': 'm5', 'Brava 3': 'm4', 'Rhein R': 'amg', 'Furia LX': 'porsche', police: 'police' };
+// Real car models. Only imported bodies are displayed.
+const carModels = { 'BMW M5 CS': 'm5', 'BMW M4 Competition': 'm4', 'Mercedes-AMG GT R': 'amg', 'Porsche 911 GT3': 'porsche', police: 'police' };
 const modelCache = {};
 {
   const room = new T.Scene();
@@ -15,7 +15,7 @@ const modelCache = {};
 function loadModel(id) {
   return (modelCache[id] ||= new Promise((ok, fail) => {
     const s = document.createElement('script');
-    s.src = 'models/' + id + '.js?v=18.1';
+    s.src = 'models/' + id + '.js?v=18.2';
     s.onload = () => {
       try {
       const bytes = Uint8Array.from(atob(APEX_MODELS[id]), (c) => c.charCodeAt(0));
@@ -27,7 +27,7 @@ function loadModel(id) {
   }));
 }
 // Fit a model to the old car's footprint, facing -z, then rebuild four spinning wheels.
-function fitModel(car, source, id, old) {
+function fitModel(car, source, id) {
   const data = car.userData,
 
     model = source.clone(true),
@@ -51,7 +51,7 @@ function fitModel(car, source, id, old) {
     const b = new T.Box3().setFromObject(o, true), c = b.getCenter(new V()), d = b.getSize(new V());
     if (d.z < 1.1 && d.y < 1.1 && abs(c.x) > 0.4) parts[(c.x > 0) + 2 * (c.z > 0)].push(o);
   });
-  for (const child of old) if (child.material?.map !== softDot || child.position.y > 0.2) child.visible = false;
+
   car.add(holder);
   if (parts.every((p) => p.length)) {
     data.wheels.splice(0, data.wheels.length);
@@ -74,19 +74,33 @@ function fitModel(car, source, id, old) {
 const shapeVehicle = vehicle;
 vehicle = function (c, detail = true) {
   const car = shapeVehicle(c, detail), id = carModels[c.name];
+  // Keep the physics rig, but never put the old shell on screen, even for one frame.
   const originalBody = car.children.slice();
-  if (id && (detail || id === "police"))
+  for (const child of originalBody)
+    if (child.material?.map !== softDot || child.position.y > .2) car.remove(child);
+  if (c.trafficVariant != null) {
+    fleetBody(car,c.trafficVariant);
+    return car;
+  }
+  if (!id) throw new Error('Missing imported car for '+c.name);
+  car.userData.modelId=id;
+  car.userData.ready =
     loadModel(id).then((source) => {
+      if (car.userData.retired) return;
       // Attach while the car is level at the origin so wheel maths is in car space.
       const at = car.position.clone(), turn = car.rotation.clone(), parent = car.parent;
       parent?.remove(car);
       car.position.set(0, 0, 0);
       car.rotation.set(0, 0, 0);
-      try { fitModel(car, source, id, originalBody); } finally {
+      try { fitModel(car, source, id); } finally {
       car.position.copy(at);
       car.rotation.copy(turn);
       parent?.add(car);
       }
-    }).catch((e) => console.warn('Model not loaded', id, e));
+    }).catch((e) => {
+      delete modelCache[id];
+      console.warn('Model not loaded',id,e);
+      if (detail && car.parent) toast('Could not load '+c.name+' • Reopen the garage to retry');
+    });
   return car;
 };

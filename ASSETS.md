@@ -3,10 +3,10 @@ The five GLB models below are normalized to 4.5 units before the vehicle scale i
 
 | File | Used for | Author | Licence | Spinning wheels |
 |---|---|---|---|---|
-| models/porsche.js | Furia LX | ChevroletSS | CC BY 4.0 | Yes |
-| models/amg.js | Rhein R | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
-| models/m5.js | Brava CS | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
-| models/m4.js | Brava 3 | Ricy | CC BY-NC 4.0 | Yes |
+| models/porsche.js | Porsche 911 GT3 | ChevroletSS | CC BY 4.0 | Yes |
+| models/amg.js | Mercedes-AMG GT R | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
+| models/m5.js | BMW M5 CS | Ddiaz Design | CC BY-NC-SA 4.0 | Yes |
+| models/m4.js | BMW M4 Competition | Ricy | CC BY-NC 4.0 | Yes |
 | models/police.js | Police | David_Holiday | CC BY 4.0 | No (merged mesh) |
 
 Wheel rigs detected in a headless browser for the four player cars.

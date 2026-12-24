@@ -42,7 +42,7 @@
   const targetSign = mesh(gate, planeGeo, painted('STOP HERE', 512, 112, '#080b21', '#ffdd38'), 0, 4.8, 0);
   targetSign.scale.set(8, 1.5, 1);
   const foes = [0, 1, 2].map((i) => {
-    let m = vehicle({ ...profile.garage[[2, 3, 9][i]], color: ['#ff472b', '#6b77ff', '#ffd548'][i] }, false);
+    let m = vehicle({ ...profile.garage[[1, 2, 3][i]], color: ['#ff472b', '#6b77ff', '#ffd548'][i] }, false);
     m.visible = false;
     let light = lamp(m, 0, 2.6, 0, 0xff2135, 3);
     return { car: m, light };
@@ -72,7 +72,7 @@
     cup = 0;
   function restore() {
     if (!special) return;
-    profile.garage[3] = special.original;
+    profile.garage[0] = special.original;
     setVehicle(profile.car);
     special = null;
   }
@@ -155,7 +155,7 @@
     if (key === 'risk' && r.e.stake != null) {
       let i = r.e.stake;
       if (s.win) {
-        let target = [3, 2, 6, 9, 11, 14, 13].find((n) => !profile.owned.includes(n));
+        let target = [1, 2, 3].find((n) => !profile.owned.includes(n));
         if (target != null) {
           profile.owned.push(target);
           s.note = 'Won ' + profile.garage[target].name;
@@ -164,7 +164,7 @@
           s.cash += 25000;
           s.note = 'Full collection • Bonus payout';
         }
-      } else if (i !== profile.car && i !== 15 && i !== 1 && profile.owned.includes(i)) {
+      } else if (i !== profile.car && i !== 0 && profile.owned.includes(i)) {
         profile.owned.splice(profile.owned.indexOf(i), 1);
         s.note = 'Lost ' + profile.garage[i].name + ' to Vex';
       }
@@ -190,17 +190,17 @@
     }
     if (id === 'risk') {
       let i = ext.stakeCar();
-      if (!profile.owned.includes(i) || [1, 15, profile.car].includes(i)) return;
+      if (!profile.owned.includes(i) || [0, profile.car].includes(i)) return;
       return startEvent(events[2], id, { name: 'Pink slips', stake: i });
     }
     if (id === 'scrap') {
       startEvent(events[3], id, { name: 'Junkyard sprint' });
-      const orig = profile.garage[3];
+      const orig = profile.garage[0];
       special = { original: orig };
       let test = { ...orig, e: 0, tune: {}, levels: [...ext.budget(), 0, 0] };
-      profile.garage[3] = test;
-      setVehicle(3);
-      profile.garage[3] = orig;
+      profile.garage[0] = test;
+      setVehicle(0);
+      profile.garage[0] = orig;
       return;
     }
     let arena = id === 'tag' || id === 'derby';

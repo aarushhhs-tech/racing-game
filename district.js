@@ -143,7 +143,7 @@ function sideSign(v) {
   if (v.id === 'club' || v.id === 'casino') {
     for (let i = 0; i < 7; i++) at(-2.5, 0.68, i - 7, 0.13, 1.24, 0.13, 0xccae5c);
     at(-2.5, 0.94, -4, 0.08, 0.05, 6, 0xfa2553);
-    let taxi = vehicle({ ...profile.garage[9], color: '#ffc832' }, false);
+    let taxi = vehicle({ ...profile.garage[1], trafficVariant:4, color: '#ffc832' }, false);
     box(taxi, 0, 1.5, 0, 0.71, 0.16, 0.26, 0xffc447, false);
     let p = { x: x + s * 8.8, z: z + 12, y: 0, yaw: 0, car: taxi };
     pose(taxi, p, 0);
@@ -302,9 +302,9 @@ ext.city = (dt) => {
     if (m.visible && state === 'drive' && !race && dist(driverPos(), m.position) < 4) {
       profile.night.relics.push(i);
       profile.cash += 1250;
-      if (profile.night.relics.length === souvenirs.length && !profile.owned.includes(14)) {
-        profile.owned.push(14);
-        toast('All six diamonds • Sora X unlocked');
+      if (profile.night.relics.length === souvenirs.length) {
+        profile.cash += 10000;
+        toast('All six diamonds • +$10,000 bonus');
       } else toast('City diamond ' + profile.night.relics.length + '/6   +$1,250');
       save();
     }
@@ -367,7 +367,7 @@ for (let s of [-1, 1]) {
       batch(x, -5.56, s * 12, 1.22, 7, 1.2, 0x56547c);
       batch(x, -6.85, s * 12, 1.27, 0.52, 1.24, 0xff355c);
     } else if (i % 3 === 0) {
-      const car = vehicle(profile.garage[[2, 7, 12, 3, 6, 9][(i / 3) % 6]], false);
+      const car = vehicle({...profile.garage[(i / 3) % 4], trafficVariant:(i / 3) % 4}, false);
       let p = { car, x: x + 2, y: -9, z: s * 12, yaw: s === 1 ? 0 : PI };
       pose(car, p, 0);
       worldCars.push(p);

@@ -1,4 +1,4 @@
-# Apex Shift • Afterglow | V18 • Port Luma
+# Apex Shift • Afterglow | V18.2 • Port Luma
 
 [Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/)
 
@@ -78,9 +78,9 @@ Midtown and the waterfront have additional commuter loops, sidewalk crowds and r
 5. Open **U** at home or during quiet free roam. Luma Link contains contacts, businesses, wardrobe, music and private challenges. Businesses pay each kilometer driven in free roam. Cruise mode disables impact damage and heat in ordinary free roam. Adaptive quality lowers resolution after sustained slow frames.
 6. Use **T → Workshop → Engine lab** to set manual shifting in free roam, choose power delivery and fit stripes, a splitter and a diffuser. Try rear bias on a wet road, then compare an all-wheel launch. Buy a home or villa through Places to change its decor and set your spawn.
 
-New careers own the Kairo and custom slot. Existing saves retain the cars they own. Use **Sandbox** for instant access to every car. Saves use local browser storage. A standalone file, a local server and the published website may have separate saves. Keep the same browser and location to continue a career.
+The garage contains the BMW M4 Competition, BMW M5 CS, Mercedes-AMG GT R and Porsche 911 GT3. Earlier careers migrate automatically, retaining upgrades for those four cars. Saves use local browser storage. A standalone file, a local server and the published website may have separate saves. Keep the same browser and location to continue a career.
 
-Take the Kairo S1 out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **City map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
+Take the BMW M4 Competition out of the garage in Port Luma, a neon harbor city built in Three.js. Head straight to the cyan gate for the Prism Grand Prix, or open **City map** and select **Start race** to jump straight to the grid. **Set GPS** lets you drive there yourself. Race AI rivals in a local career or pair with a friend for a private time challenge.
 
 ## Pick a session
 
@@ -103,7 +103,7 @@ Cruise with a purple non-contact car and map marker or challenge a friend on Pri
 
 ## Street career
 
-A new driver starts with $3,500, a Kairo S1 and a custom build. All five districts are open to explore. Reputation opens their race series, and a local win unlocks the district boss. Finish a race to earn cash and reputation. Wins pay the full prize.
+A new driver starts with $3,500, the four imported cars. All five districts are open to explore. Reputation opens their race series, and a local win unlocks the district boss. Finish a race to earn cash and reputation. Wins pay the full prize.
 
 | District | REP | Events | Boss |
 | --- | ---: | --- | --- |
@@ -118,7 +118,7 @@ A new driver starts with $3,500, a Kairo S1 and a custom build. All five distric
 - In a drift challenge, hold the handbrake as you steer into a corner, then release it to straighten out. Reach the target and finish the route.
 - On the expressway, weave through civilian traffic. Drafting, near misses and drifting refill nitro.
 
-Press J when a rival invites you to a pop-up race. Finish a career event for the daily cash bonus. Six gold diamonds scattered around the city unlock the Sora X. Check **Tonight → Driver profile** for badges and recent payouts.
+Press J when a rival invites you to a pop-up race. Finish a career event for the daily cash bonus. Six gold diamonds scattered around the city pay a $10,000 completion bonus. Check **Tonight → Driver profile** for badges and recent payouts.
 
 ## Build your car
 

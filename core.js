@@ -39,24 +39,11 @@ const engines = [
 ];
 // Name, silhouette, engine, paint, price, reputation, dry mass (kg).
 const roster = [
-  ['Sora GT', 'fastback', 4, '#ff603a', 52000, 400, 1180],
-  ['Kairo S1', 'coupe', 1, '#1ce3fa', 0, 0, 1100],
-  ['Vandal 52', 'muscle', 2, '#7960ff', 14000, 80, 1350],
-  ['Pico RS', 'hatch', 0, '#ffde53', 8000, 0, 935],
-  ['Alto XR', 'suv', 3, '#68fff1', 18000, 100, 1640],
-  ['Ferro XT', 'pickup', 3, '#ef805a', 12000, 50, 1720],
-  ['Nami RX', 'coupe', 6, '#ed3375', 21000, 145, 925],
-  ['Aster LM', 'wedge', 5, '#c6fc43', 88000, 680, 1210],
-  ['Volt Zero', 'fastback', 7, '#96a6f7', 35000, 315, 1190],
-  ['Brava 3', 'saloon', 1, '#286bff', 20000, 120, 1150],
-  ['Brava CS', 'saloon', 2, '#d8dddf', 33500, 260, 1110],
-  ['Rhein R', 'muscle', 4, '#e6eeff', 44000, 365, 1300],
-  ['Furia LX', 'wedge', 3, '#ff332a', 74000, 560, 1120],
-  ['Vela 12', 'wedge', 5, '#f97733', 96000, 735, 1040],
-  ['Sora X', 'fastback', 3, '#c38aff', 65000, 470, 1125],
-  ['Your build', 'coupe', 0, '#ff4381', 0, 0, 1180],
+  ['BMW M4 Competition', 'coupe', 1, '#286bff', 20000, 120, 1150],
+  ['BMW M5 CS', 'saloon', 2, '#d8dddf', 33500, 260, 1110],
+  ['Mercedes-AMG GT R', 'muscle', 4, '#e6eeff', 44000, 365, 1300],
+  ['Porsche 911 GT3', 'wedge', 3, '#ff332a', 74000, 560, 1120],
 ];
-const shapes = ['coupe', 'fastback', 'muscle', 'saloon', 'hatch', 'wedge', 'suv', 'pickup'];
 const cityNames = ['Prism Core', 'Ember Lane', 'Breakwater', 'Halo Express', 'Cloudrise'];
 const thresholds = [0, 100, 220, 360, 520];
 const partsList = [
@@ -67,16 +54,13 @@ const partsList = [
   ['Brakes', 1600, '+15% stopping power'],
   ['Armor', 2100, '−16% crash damage'],
 ];
-const saveKey = 'as-afterglow-v1';
+const saveKey = 'as-afterglow-imports-v1';
 function fresh() {
-  let old = read('midnight-career-1', null),
-    v = read('apex-v1', {}),
-    owned = [...new Set([1, 15, ...(old?.owned || [])])];
-  let data = {
-    owned,
-    cash: old?.cash ?? 3500,
-    rep: (old?.wins || 0) * 100,
-    car: owned.includes(v.p) ? v.p : 1,
+  const data = {
+    owned: roster.map((_,i)=>i),
+    cash: 3500,
+    rep: 0,
+    car: 0,
     garage: {},
     results: {},
     quality: 1,
@@ -85,25 +69,14 @@ function fresh() {
     assist: true,
     won: [],
     camera: 0,
-    imported: !!old,
   };
-  for (let i = 0; i < roster.length; i++) {
-    let [name, shape, e, color] = roster[i],
-      parts = old?.parts?.[i] || [0, 0, 0, 0];
-    if (i === v.p && old) {
-      if (engines[v.e]) e = v.e;
-      if (/^#[0-9a-f]{6}$/i.test(v.c)) color = v.c;
-      if (i === 15) {
-        name = (v.name || 'Your build').slice(0, 24);
-        shape = ['coupe', 'wedge', 'muscle', 'hatch', 'suv', 'pickup'][v.b] || 'coupe';
-      }
-    }
+  for (const [i,[name,shape,e,color]] of roster.entries()) {
     data.garage[i] = {
       name,
       shape,
       e,
       color,
-      levels: [0, parts[0], parts[1], 0, parts[2], parts[3]],
+      levels: [0, 0, 0, 0, 0, 0],
       rim: 0,
       spoiler: shape === 'wedge' ? 2 : 1,
       glow: '#13dfff',
@@ -112,7 +85,27 @@ function fresh() {
   return data;
 }
 const ext = {};
-const profile = read(saveKey, null) || fresh();
+// V18 kept the four imported models at indices 9–12. Keep its save intact for rollback.
+function migrateGarage(old) {
+  const next=fresh();
+  if (!old) return next;
+  const remap=i=>Number.isInteger(i) && i>=9 && i<=12 ? i-9 : 0;
+  const migrated={...old,owned:next.owned,garage:next.garage,car:remap(old.car)};
+  for (let i=0;i<roster.length;i++) {
+    const cfg=old.garage?.[i+9];
+    if (cfg) Object.assign(migrated.garage[i],cfg,{name:roster[i][0],shape:roster[i][1]});
+  }
+  if (old.afterglow?.wear) migrated.afterglow={...old.afterglow,
+    wear:roster.map((_,i)=>old.afterglow.wear[i+9] || 0)};
+  if (old.west?.rides) {
+    migrated.west={...old.west,rides:{}};
+    for (const [home,id] of Object.entries(old.west.rides))
+      if (id>=9 && id<=12) migrated.west.rides[home]=remap(id);
+  }
+  if (old.night?.salvage) migrated.night={...old.night,salvage:{...old.night.salvage,i:remap(old.night.salvage.i)}};
+  return migrated;
+}
+const profile = read(saveKey, null) || migrateGarage(read('as-afterglow-v1',null));
 profile.cinema ??= !(
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 );

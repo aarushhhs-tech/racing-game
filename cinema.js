@@ -166,17 +166,12 @@
       best = read('lumaGhost' + r.e.id, []);
       if (best.length && !ghost) {
         ghost = vehicle({ ...profile.garage[profile.car], color: '#30faff' }, false);
-        ghost.traverse((o) => {
-          if (o.isMesh) {
-            o.material = new T.MeshBasicMaterial({
-              color: 0x55faff,
-              wireframe: true,
-              transparent: true,
-              depthWrite: false,
-              opacity: 0.13,
-            });
-          }
-        });
+        const replayCar=ghost;
+        const trace=new T.MeshBasicMaterial({color:0x55faff,wireframe:true,
+          transparent:true,depthWrite:false,opacity:.13});
+        const tintGhost=()=>replayCar.traverse(o=>{if(o.isMesh)o.material=trace;});
+        if (ghost.userData.ready) ghost.userData.ready.then(tintGhost);
+        else tintGhost();
         ghost.visible = false;
       }
     }

@@ -124,23 +124,12 @@ function skin(rows) {
   g.computeVertexNormals();
   return g;
 }
-// Keep each model's shell and glass together. A custom build inherits its selected body.
+// Keep each model's shell and glass together.
 const editions = {
-  'Sora GT': [1.015, 0.98, -0.07, 1],
-  'Kairo S1': [1, 1, 0, 2],
-  'Vandal 52': [1.035, 1.04, 0.03, 3],
-  'Pico RS': [0.98, 1, 0, 4],
-  'Alto XR': [1.04, 1.04, 0.045, 5],
-  'Ferro XT': [1.03, 1.06, 0, 6],
-  'Nami RX': [0.948, 1.034, -0.088, 7],
-  'Aster LM': [1.046, 1.05, -0.05, 8],
-  'Volt Zero': [1.04, 1, 0.055, 9],
-  'Brava 3': [1, 1, 0, 10],
-  'Brava CS': [1.035, 1.04, -0.068, 11],
-  'Rhein R': [0.97, 1, -0.13, 12],
-  'Furia LX': [0.976, 1.04, 0.035, 13],
-  'Vela 12': [1.072, 1.01, -0.018, 14],
-  'Sora X': [0.963, 1.057, 0.09, 15],
+  'BMW M4 Competition': [1, 1, 0, 10],
+  'BMW M5 CS': [1.035, 1.04, -0.068, 11],
+  'Mercedes-AMG GT R': [0.97, 1, -0.13, 12],
+  'Porsche 911 GT3': [0.976, 1.04, 0.035, 13],
 };
 const lensRing = new T.TorusGeometry(0.081, 0.018, 6, 18);
 function modelTrim(obj, id, front, back, paint, tails, detail) {
@@ -661,6 +650,7 @@ function vehicle(c, detail = true) {
 }
 function removeCar(car) {
   if (!car) return;
+  car.userData.retired=true;
   ext.recycleParts?.(car);
   car.removeFromParent();
   for (const [panel] of car.userData.panels) panel.dispose();

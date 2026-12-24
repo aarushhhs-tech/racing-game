@@ -44,7 +44,7 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V18.1</b> <span class="cyan hideSmall"> /  ' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V18.2</b> <span class="cyan hideSmall"> /  ' +
     (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
     '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
@@ -96,7 +96,7 @@ function homeScreen() {
     caption(profile.car) +
     '<footer><div class=flex>' +
     btn('settings', 'Settings & controls', 'ghost') +
-    '<a class="chip hideSmall" href="classic.html">Classic ↗</a></div><span class=chip id=padNote>Drag to orbit　 /　 Enter to drive</span></footer>'
+    '</div><span class=chip id=padNote>Drag to orbit　 /　 Enter to drive</span></footer>'
   );
 }
 function garageScreen(tuning = false) {
@@ -125,16 +125,7 @@ function garageScreen(tuning = false) {
     '</strong><small>Est. MPH</small></div><div><strong>' +
     p.mass +
     '</strong><small>KG</small></div></div>';
-  let custom =
-    i === 15
-      ? '<label class=row><input class=fill id=customName maxlength=24 aria-label="Custom name" value="' +
-        carName(i) +
-        '"><select id=shapeSel aria-label="Body shape">' +
-        selectOptions(shapes, shapes.indexOf(c.shape)) +
-        '</select></label>'
-      : '';
   let options =
-    custom +
     '<label class=row>Engine swap<select id=engine>' +
     selectOptions(
       engines.map((m) => m[0] + ' · ' + m[1] + ' hp'),
@@ -644,14 +635,7 @@ function changeSetting(t) {
     resize();
     return;
   }
-  if (t.id === 'customName') {
-    c.name = t.value.slice(0, 24);
-    save();
-    $('carTitle').textContent = c.name;
-    return;
-  }
   if (t.id === 'engine') c.e = +t.value;
-  else if (t.id === 'shapeSel') c.shape = shapes[+t.value];
   else if (t.id === 'rim' || t.id === 'spoiler') c[t.id] = +t.value;
   else if (t.id === 'color' || t.id === 'glow') c[t.id] = t.value;
   else return;
@@ -660,9 +644,6 @@ function changeSetting(t) {
   refresh(true);
 }
 menu.addEventListener('change', (e) => changeSetting(e.target));
-menu.addEventListener('input', (e) => {
-  if (e.target.id === 'customName') changeSetting(e.target);
-});
 hud.innerHTML = `<div class=mini id=topLeft></div><div id=status><div class=flex><button id="rearView" style="touch-action:none">Rear</button><button data-code="KeyM">Map</button><button data-code="Escape" aria-label="Pause">II</button></div><div class=mini id=heat></div></div>
 <div id=turn></div><canvas id=miniMap></canvas><div id=cue></div><div id=bonus></div><div id=count></div>
 <div id=gauge><div class=row><span id=speed></span><div><span id=gear></span><small>MPH</small></div></div><div id=rpm><i></i></div><div class=row style="margin-top:5px"><small id=revs></small><small class=cyan>N₂O</small></div><div id=nitro><i></i></div></div>
