@@ -166,10 +166,16 @@ const glowPass = new T.ShaderMaterial({
  vec3 c=texture2D(source,tex+px*vec2(float(i),float(j))).rgb;sum+=c*smoothstep(.42,.99,max(max(c.r,c.g),c.b));}
  gl_FragColor=vec4(sum/9.,1.);}`,
 });
+// The cockpit mirror is drawn at reduced resolution, without another bloom pass.
+const rearCam = new T.PerspectiveCamera(24, 4, 0.25, 260);
+rearCam.layers.enable(1);
+const rearRT = new T.WebGLRenderTarget(384, 96);
 const finishPass = new T.ShaderMaterial({
   uniforms: {
     source: { value: mainRT.texture },
     glow: { value: bloomRT.texture },
+    rearImage: { value: rearRT.texture },
+    rearSize: { value: new T.Vector2() },
     px: { value: new T.Vector2() },
     strength: { value: 1 },
     velocity: { value: 0 },
@@ -178,10 +184,19 @@ const finishPass = new T.ShaderMaterial({
     flash: { value: 0 },
   },
   vertexShader: vertex,
-  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow; uniform vec2 px; uniform float strength,velocity,time,drops,flash;
+  fragmentShader: `varying vec2 tex;uniform sampler2D source,glow,rearImage; uniform vec2 rearSize; uniform vec2 px; uniform float strength,velocity,time,drops,flash;
  float rnd(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
  void main(){vec2 off=tex-.5;float edge=length(off);
  vec2 uv=tex;
+ if(rearSize.x>0.){
+   vec2 m=(tex-vec2(.5,.978))/rearSize+vec2(.5,1.);
+   if(all(greaterThan(m,vec2(0.))) && all(lessThan(m,vec2(1.)))){
+     vec2 border=min(m,1.-m);
+     vec3 rear=texture2D(rearImage,vec2(1.-m.x,m.y)).rgb;
+     gl_FragColor=vec4(min(border.x*4.,border.y)<.045 ? vec3(.055,.065,.09) : pow(max(rear,vec3(0.)),vec3(.475)),1.);
+     return;
+   }
+ }
  // raindrops sliding down the lens
  vec2 g=tex*vec2(16.,9.);g.y+=time*.12*(.5+rnd(vec2(floor(g.x),3.)));
  vec2 id=floor(g),f=fract(g)-.5;
@@ -254,6 +269,14 @@ function render(viewCar, blur = 0) {
     m.visible =
       cam.position.distanceToSquared(sphere.center) < (sphere.radius + cutoff + (m.visible ? 35 : 0)) ** 2;
   }
+  // Cull entire distant road groups. Three.js still checks the viewing frustum.
+  for (const tile of roadTiles) {
+    if (!tile.geometry.boundingSphere) tile.geometry.computeBoundingSphere();
+    const sphere = tile.geometry.boundingSphere;
+    if (tile.position.lengthSq() !== 0 || tile.scale.x !== 1) continue;
+    tile.visible = cam.position.distanceToSquared(sphere.center) <
+      (sphere.radius + cutoff + 130 + (tile.visible ? 35 : 0)) ** 2;
+  }
   const signRange = [102, 150, 196][q];
   for (const o of ads3D)
     o.visible = cam.position.distanceToSquared(o.position) < (signRange + (o.visible ? 16 : 0)) ** 2;
@@ -291,6 +314,19 @@ function render(viewCar, blur = 0) {
     renderer.render(scene, mirrorCam);
     u.mirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix, mirrorCam.matrixWorldInverse);
   }
+  const size = finishPass.uniforms.rearSize.value;
+  if (state === 'drive' && profile.camera === 2 && !foot && !explosion &&
+      !keys.KeyI && !pad.rear && W >= 850 && H >= 480 && q > 0) {
+    if (!size.x || frameNum % (q === 2 ? 2 : 4) === 0) {
+      const p = player;
+      rearCam.position.set(p.x, p.y + 1.38, p.z);
+      rearCam.lookAt(p.x - sin(p.yaw) * 25, p.y + 0.9 - 25 * (p.pitch || 0), p.z + cos(p.yaw) * 25);
+      renderer.setRenderTarget(rearRT);
+      renderer.render(scene, rearCam);
+    }
+    const width = min(0.225 * W, 0.42 * H);
+    size.set(width / W, width / (4 * H));
+  } else size.set(0, 0);
   renderer.setRenderTarget(mainRT);
   renderer.render(scene, cam);
   quad.material = glowPass;

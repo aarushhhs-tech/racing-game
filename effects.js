@@ -35,9 +35,12 @@ for (let m of [fxCubes, mist]) {
   m.frustumCulled = false;
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);
 }
+const spareParticles = [];
 function puff(x, y, z, color, r, life, kind = 'smoke', dx = 0, dy = 0, dz = 0) {
-  if (particles.length >= 210) particles.shift();
-  particles.push({ x, y, z, color, r, life, max: life, kind, dx, dy, dz });
+  const a = particles.length >= 210 ? particles.shift() : spareParticles.pop() || {};
+  a.x = x; a.y = y; a.z = z; a.color = color; a.r = r;
+  a.life = a.max = life; a.kind = kind; a.dx = dx; a.dy = dy; a.dz = dz;
+  particles.push(a);
 }
 function rupture(a, fire = false) {
   for (let i = 0; i < (fire ? 64 : 17); i++) {
@@ -159,7 +162,9 @@ function effects(dt) {
     let a = particles[i];
     a.life -= dt;
     if (a.life <= 0) {
-      particles.splice(i, 1);
+      spareParticles.push(a);
+      const last = particles.pop();
+      if (i < particles.length) particles[i] = last;
       continue;
     }
     a.x += a.dx * dt;

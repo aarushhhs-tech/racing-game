@@ -143,6 +143,9 @@
   };
   const style = document.createElement('style');
   style.textContent = `
+ .cab #turn{top:14%}
+ .cab #wheel:before{border-radius:3px;background:#f6c15b}
+ .cab #wheel b{border:1px solid #454d64;border-radius:35%;background:linear-gradient(#242b40,#090d19)}
  #windglass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  #cluster{position:absolute;left:50%;transform:translateX(-50%);top:3%;width:clamp(138px,21vw,355px);display:flex;justify-content:center;align-items:center;gap:.55em;color:white;font:700 clamp(15px,2.2vw,36px) 'Barlow Condensed',sans-serif;background:#050912;border-radius:16px 16px 8px 8px;padding:5px 8px;box-shadow:0 -3px 16px #5fddd943;border-top:2px solid #36eaf5}
  #cluster small{font:700 .4em 'Space Grotesk';color:#9fb1d3}#cluster i{color:#d5ff43}
@@ -159,7 +162,7 @@
   );
   $('dash').insertAdjacentHTML(
     'afterbegin',
-    '<div id="cluster"><span id="vel"></span><small>MPH</small><i id="ratio"></i><span id="revs"></span><small>RPM</small><b></b></div>',
+    '<div id="cluster"><span id="vel"></span><small>MPH</small><i id="ratio"></i><span id="cabRPM"></span><small>RPM</small><b></b></div>',
   );
   const glassLayer = $('windglass'),
     g = glassLayer.getContext('2d'),
@@ -257,7 +260,9 @@
     if (profile.camera === 2) {
       $('vel').textContent = round(abs(p.v) * 2.237);
       $('ratio').textContent = p.v < 0 ? 'R' : 'G' + p.gear;
-      $('revs').textContent = round(p.rpm);
+      $('cabRPM').textContent = round(p.rpm);
+      $('ratio').style.color = p.rpm > stats.redline * 0.91 ? '#ff5538' : '#d5ff43';
+      $('cluster').style.borderTopColor = p.damage > 60 ? '#ff5538' : profile.garage[profile.car].color;
       $('cluster').style.setProperty('--rpm', clamp((p.rpm / stats.redline) * 100, 0, 100) + '%');
     }
     const note = p.launch

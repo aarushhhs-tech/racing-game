@@ -83,6 +83,7 @@ function initLife() {
     for (let j = -3; j <= 3; j++) {
       let x = i * 140,
         z = j * 140;
+      const crossingsHere = [];
       for (let axis = 0; axis < 2; axis++)
         for (let s of [-1, 1]) {
           // Look upstream along the actual approach, including curved blocks.
@@ -93,15 +94,16 @@ function initLife() {
           if (di + dj < 0) points.reverse();
           const path = pathLen(points);
           // Follow the lane tangent so paint and stop lines match skew intersections.
-          const span = min(10, surface(along(path, 19)).e.width - 1);
+          const span = surface(along(path, 22)).e.width - 0.8;
           for (let n = -Math.floor(span / 1.55); n <= Math.floor(span / 1.55); n++) {
-            const paint = along(path, 12, n * 1.55);
+            const paint = along(path, crossingCenter, n * 1.55);
             batch(paint.x, 0.048, paint.z, 0.72, 0.024, 2.2, 0x898da1, -paint.yaw);
           }
-          const bar = along(path, 14, -span * 0.52);
+          crossingsHere.push({ ...along(path, crossingCenter), reach: span + 1.8 });
+          const bar = along(path, stopLine, -span * 0.52);
           batch(bar.x, 0.053, bar.z, span, 0.018, 0.3, 0xbbc1ce, -bar.yaw);
           let post, head, dir;
-          for (let setback of [17, 21, 25, 29, 19, 23, 27, 31, 33, 35]) {
+          for (let setback of [21, 23, 25, 27, 29, 31, 33, 35]) {
             const at = along(path, setback),
               q = surface(at);
             for (let sign of [-1, 1]) {
@@ -136,6 +138,7 @@ function initLife() {
           i,
           j,
           axis: k % 2,
+          crossing: k < 8 ? crossingsHere[k % crossingsHere.length] : null,
           k,
           phase: rand() * TAU,
           coat: pick([0xff4588, 0xc7e6ff, 0x00d4ff, 0xffb528, 0x5f57ff, 0xd4f8a1]),
@@ -292,7 +295,8 @@ function simulateTraffic(dt) {
         gap = a.crossings[n] - a.s,
         j = (n - 3) * a.dir * (a.axis ? 1 : -1);
       let light = lightState(a.axis ? j : a.i, a.axis ? a.i : j, a.axis);
-      if (gap >= 16 && (light === 0 || (light === 1 && gap - 16 > (a.v * a.v) / 11))) room = gap - 16;
+      if (gap >= trafficStop && (light === 0 || (light === 1 && gap - trafficStop > (a.v * a.v) / 11)))
+        room = gap - trafficStop;
       let base = floor(k / 4) * 4;
       for (let m = base; m < base + 4; m++)
         if (m !== k) {
@@ -654,7 +658,7 @@ function animateCity(dt) {
   streetLighting(view);
   lightMesh.count = peopleMesh.count = 0;
   for (let a of signals) {
-    if (dist(view, a) > 160) continue;
+    if ((view.x - a.x) ** 2 + (view.z - a.z) ** 2 > 160 ** 2) continue;
     let active = lightState(a.i, a.j, a.axis);
     for (let i = 0; i < 3; i++) {
       stampObject(

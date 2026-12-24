@@ -1,4 +1,13 @@
-# Apex Shift • Afterglow | V13 Unlimited
+# Apex Shift • Afterglow | V15 Streetline
+
+## V14 and V15 driving updates
+
+- Move the right stick horizontally to orbit in chase view. Release to recenter. Pull straight back, hold I, or hold Rear on the HUD to look behind.
+- Settings & controls includes stick dead zone and steering response. Precision softens small inputs and Quick makes them more responsive.
+- Press C twice from the close chase view for the cockpit. The live mirror runs at reduced resolution on Balanced and High with a viewport of at least 850 × 480. The gear indicator turns red near the rev limit.
+- Downtown pedestrians follow angled crossings. Traffic stops behind the painted bar. The garage parking aisle has a level approach with pavement grip.
+- Collision widths and front and rear contact points follow the selected car. Lamp layouts vary by body and exhaust outlets follow engine swaps.
+- Press comma in free roam for wear and service cost. Stop and press period to service the car.
 
 Built on the published V13 island and Midtown edition. Open **index.html** in a modern WebGL browser. This folder includes all local game assets. The separate single-file edition has the same main game and omits the Classic fallback.
 

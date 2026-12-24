@@ -753,8 +753,8 @@ function driveStep(dt, input) {
     }
     if (p.y > 1.5 && q.e.id === 4) continue;
     let normalSpeed = 0;
-    for (const offset of [0, 1.04, -1.04]) {
-      const hit = obstruction(p.x + sin(p.yaw) * offset, p.z - cos(p.yaw) * offset, p.y, 0.94);
+    for (const offset of car.userData.hull) {
+      const hit = obstruction(p.x + sin(p.yaw) * offset, p.z - cos(p.yaw) * offset, p.y, car.userData.hullRadius);
       if (!hit) continue;
       p.x += hit.nx * hit.depth;
       p.z += hit.nz * hit.depth;
@@ -769,7 +769,8 @@ function driveStep(dt, input) {
     }
   }
   // A short impulse on each curb crossing drives a damped suspension.
-  const curb = abs(q.edge) < 0.48 && q.e.id < 3;
+  const driveway = p.x < -12 && p.x > -16 && abs(p.z - 65) < 2.85;
+  const curb = !driveway && abs(q.edge) < 0.48 && q.e.id < 3;
   if (curb && !p.curb) p.springV = min(1.6, abs(p.v) * 0.075);
   p.curb = curb;
   p.springV = ((p.springV || 0) - (p.spring || 0) * 145 * dt) * Math.exp(-9 * dt);
@@ -793,7 +794,8 @@ function driveStep(dt, input) {
   p.vy = 0;
   p.y = driveHeight(p, q);
   const paved = q.edge <= 0.4 && abs(p.y - q.y) < 0.4;
-  if (!paved && p.y === 0) p.v *= Math.exp(-dt * (q.edge < 3 ? 0.12 : 0.38));
+  const parking = p.x >= -37.5 && p.x <= -14 && abs(p.z - 65) <= 8;
+  if (!paved && !parking && p.y === 0) p.v *= Math.exp(-dt * (q.edge < 3 ? 0.12 : 0.38));
   p.pitch = approach(
     p.pitch,
     paved ? atan2(q.e.b.y - q.e.a.y, q.e.len) * cos(p.yaw - q.e.heading) : 0,
@@ -841,16 +843,30 @@ function updateView(dt) {
     decay = Math.exp(-freq * dt);
   rig.velocity = (rig.velocity - freq * b * dt) * decay;
   focusYaw = delta(target + clamp((err + b * dt) * decay, -0.62, 0.62));
-  const yaw = first ? p.yaw : focusYaw;
-  const aim = yaw + (chase ? 0.26 * delta(target - yaw) : 0);
+  // Orbit independently of steering. Release to blend back to the driving line.
+  const rear = !explosion && !foot && (keys.KeyI || pad.rear);
+  const orbit = chase && !rear ? (pad.orbit || 0) : 0;
+  rig.orbit = orbit ? delta((rig.orbit || 0) + orbit * dt * 3.6)
+    : approach(rig.orbit || 0, 0, 7, dt);
+  rig.liftAngle = approach(rig.liftAngle || 0, chase ? pad.lift || 0 : 0, 7, dt);
+  const yaw = rear ? p.yaw + PI : first ? p.yaw : focusYaw + rig.orbit;
+  const aim = yaw + (chase && !rear ? 0.26 * delta(target - focusYaw) : 0);
   rig.pitch = approach(rig.pitch, p.pitch || 0, 10, dt);
   rig.lift = approach(rig.lift, p.y, 16, dt);
   const altitude = first ? p.y : clamp(rig.lift, p.y - 0.28, p.y + 0.32);
-  const pitch = first ? p.pitch || 0 : rig.pitch;
+  const pitch = rear ? -(p.pitch || 0) : first ? p.pitch || 0 : rig.pitch;
   let back = explosion ? 11 : foot ? 4.9 : [7.75, 10.5, -0.87][profile.camera],
     height = explosion ? 4.7 : foot ? 2.65 : [3, 5.45, 1.35][profile.camera];
   let look = foot ? 5 : first ? 25 : 12 + ratio * 6;
-  const vista = !foot && !first && !race ? clamp((p.y - 136) / 6, 0, 1) * clamp(1 - abs(p.v) / 17, 0, 1) : 0;
+  if (rear) {
+    back = 0;
+    height = 1.65;
+    look = 22;
+  } else if (chase) {
+    height += rig.liftAngle * 1.6;
+    look *= 1 - 0.88 * min(1, abs(rig.orbit) * 1.8);
+  }
+  const vista = !rear && !foot && !first && !race ? clamp((p.y - 136) / 6, 0, 1) * clamp(1 - abs(p.v) / 17, 0, 1) : 0;
   back += vista * 4.1;
   height += vista * 4.7;
   look += vista * 9;
@@ -871,8 +887,10 @@ function updateView(dt) {
       }
     }
   }
-  rig.back = back < rig.back ? back : approach(rig.back, back, 4.8, dt);
-  back = rig.back;
+  if (!rear) {
+    rig.back = back < rig.back ? back : approach(rig.back, back, 4.8, dt);
+    back = rig.back;
+  }
   let jiggle = !profile.cinema ? 0 : (shake + (p.boost ? 0.023 : 0)) * ((Math.random() - 0.5) * 2);
   cam.position.set(
     p.x - sin(yaw) * back + jiggle,
@@ -886,7 +904,7 @@ function updateView(dt) {
   );
   cam.fov = approach(cam.fov, (foot ? 63 : 62 + ratio * 11) + (p.boost ? 13 : 0) + (W < H ? 13 : 0), 6, dt);
   cam.updateProjectionMatrix();
-  car.visible = !first;
+  car.visible = !first && !rear;
   headlight.position.copy(car.position);
   headlight.position.y += 0.79;
   headlight.target.position.set(p.x + 12 * sin(p.yaw), p.y + 0.1, p.z - 12 * cos(p.yaw));

@@ -188,7 +188,7 @@
           if (k < 8) {
             let progress = clamp((lightPhase(a.i, a.j) - 32 - (k % 3) * 0.3) / 10.6, 0, 1);
             sign = (floor((worldTime + 5 * a.i + 7 * a.j + 220) / 44) + k) % 2 ? 1 : -1;
-            lng = sign * mix(-11.9, 11.9, progress);
+            lng = sign * mix(-a.crossing.reach, a.crossing.reach, progress);
             role = progress > 0 && progress < 1 ? 'walk' : k % 3 ? 'chat' : 'phone';
           } else {
             let u = (worldTime * (1.17 + 0.106 * (k % 6)) + a.phase * 17) % 108;
@@ -196,9 +196,17 @@
             lng = side * (17 + abs(u - 54));
             role = abs(u - 54) < 3 ? 'phone' : 'walk';
           }
-          x += axis ? lng : side * (11.3 + (k % 3) * 0.56);
-          z += axis ? side * (11.3 + (k % 3) * 0.56) : lng;
-          yaw = axis ? (sign * PI) / 2 : sign > 0 ? PI : 0;
+          if (a.crossing) {
+            const c = a.crossing, offset = (k % 3 - 1) * 0.54;
+            x = c.x + lng * cos(c.yaw) + offset * sin(c.yaw);
+            z = c.z + lng * sin(c.yaw) - offset * cos(c.yaw);
+            yaw = c.yaw + sign * PI / 2;
+          } else {
+            const sidewalk = side * (15.25 + (k % 3) * 0.56);
+            x += axis ? lng : sidewalk;
+            z += axis ? sidewalk : lng;
+            yaw = axis ? (sign * PI) / 2 : sign > 0 ? PI : 0;
+          }
         }
         let dx = x - player.x,
           dz = z - player.z,

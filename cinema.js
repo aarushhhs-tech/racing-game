@@ -511,7 +511,7 @@
       if (!boost && p.boost) vibrate(0.45, 260);
       boost = p.boost;
     }
-    document.body.classList.toggle('cab', car.visible === false && !foot);
+    document.body.classList.toggle('cab', profile.camera === 2 && !foot && !explosion && !keys.KeyI && !pad.rear);
     $('wheel').style.transform = 'rotate(' + p.steer * 77 + 'deg)';
     document.body.classList.toggle('boosting', !!p.boost && profile.cinema);
     document.body.classList.toggle('wanted', !!police.heat && profile.cinema);

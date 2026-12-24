@@ -357,6 +357,7 @@ function dent(data, damage) {
     panel.computeVertexNormals();
   }
 }
+const tailPipeGeo = new T.CylinderGeometry(0.069, 0.069, 0.15, 16);
 function vehicle(c, detail = true) {
   let obj = new T.Group(),
     s = c.shape,
@@ -472,8 +473,29 @@ function vehicle(c, detail = true) {
     );
     if (detail) {
 
-      if (id !== 9) box(obj, side * bw * 0.68, 0.204, r + 0.06, 0.23, 0.094, 0.124, metal);
-      if (id !== 9) box(obj, side * bw * 0.68, 0.208, r + 0.126, 0.198, 0.07, 0.01, trim);
+      // Body-specific LEDs and exhaust hardware follow the installed engine.
+      const lamps = heavy ? 2 : low ? 4 : 3;
+      for (let n = 0; n < lamps; n++) {
+        const x = side * wide * (0.47 + n * 0.38 / (lamps - 1));
+        const led = box(obj, x, frontH + (low ? n * 0.012 : 0), f - 0.048,
+          wide * 0.31 / lamps, heavy ? 0.079 : 0.045, 0.018, 0xdafaff, false);
+        led.name = 'runningLED';
+      }
+      if (engines[c.e][4] > 1) {
+        const count = engines[c.e][4] >= 8 ? 2 : 1;
+        for (let n = 0; n < count; n++) {
+          const x = side * (bw * 0.74 - n * 0.153);
+          for (const inset of [false, true]) {
+            const tip = mesh(obj, tailPipeGeo, material(inset ? 0x090b12 : 0xabb7cb),
+              x, 0.213, r + (inset ? 0.175 : 0.1));
+            tip.rotation.x = PI / 2;
+            tip.scale.setScalar(inset ? 0.78 : 1);
+            tip.scale.y = inset ? 0.08 : 1;
+          }
+        }
+      }
+      const glass = box(obj, side * 0.991, base + 0.11, b - 0.081, 0.15, 0.06, 0.009, 0x91aec9);
+      glass.name = 'mirrorGlass';
       let flare = lamp(obj, side * bw * 0.6, height - 0.09, r + 0.1, 0xff0039, 0.93, 0.52);
       flare.name = 'brake';
     }
@@ -590,7 +612,12 @@ function vehicle(c, detail = true) {
         }
   }
   obj.userData = {
+    leds: chassis ? chassis.children.filter(o => o.name === 'runningLED') : [],
+    glass: chassis ? chassis.children.filter(o => o.name === 'mirrorGlass') : [],
     config:c,
+    // Rounded body hull, excluding mirrors, splitters and decorative trim.
+    hull: [0, -f * lengthScale - 0.96, -r * lengthScale + 0.96],
+    hullRadius: Math.max(...lines.map(row => row[1])) * widthScale * 0.95,
     chassis,
     panels,
     dent: 0,
@@ -633,6 +660,8 @@ function pose(car, p, dt) {
   let data = car.userData;
   if (data.chassis) {
     dent(data, p.damage || 0);
+    for (const led of data.leds) led.visible = !profile.lightsOff && p.damage < 85;
+    for (let i = 0; i < data.glass.length; i++) data.glass[i].visible = p.damage < 36 + i * 19;
     let kit = data.setup;
     data.chassis.rotation.x = p.load || 0;
     data.chassis.position.y =

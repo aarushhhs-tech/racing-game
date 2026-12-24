@@ -306,6 +306,11 @@ function preferences() {
       '</select></label><p id=padHelp>' +
       controllers.help() +
       '</p>' +
+      '<label class=row>Stick dead zone<select id=stickZone>' +
+      selectOptions(['5%', '12.5%', '20%', '28%'], profile.stickZone ?? 1) +
+      '</select></label><label class=row>Steering response<select id=stickCurve>' +
+      selectOptions(['Precision', 'Linear', 'Quick'], profile.stickCurve ?? 1) +
+      '</select></label><p>Move the right stick sideways to orbit in chase view or pull it straight back for rear view. Hold I or the rear-view button to look behind. Press C to cycle views.</p>' +
       '<label class=row>Graphics<select id=quality>' +
       selectOptions(qualities, profile.quality) +
       '</select></label><label class=row>Chase camera<select id=follow>' +
@@ -620,8 +625,8 @@ function changeSetting(t) {
     return;
   }
   if (ext.setting?.(t)) return;
-  if (t.id === 'padLayout') {
-    profile.padLayout = +t.value;
+  if (['padLayout', 'stickZone', 'stickCurve'].includes(t.id)) {
+    profile[t.id] = +t.value;
     save();
     return;
   }
@@ -651,10 +656,15 @@ menu.addEventListener('change', (e) => changeSetting(e.target));
 menu.addEventListener('input', (e) => {
   if (e.target.id === 'customName') changeSetting(e.target);
 });
-hud.innerHTML = `<div class=mini id=topLeft></div><div id=status><div class=flex><button data-code="KeyM">Map</button><button data-code="Escape" aria-label="Pause">II</button></div><div class=mini id=heat></div></div>
+hud.innerHTML = `<div class=mini id=topLeft></div><div id=status><div class=flex><button id="rearView" style="touch-action:none">Rear</button><button data-code="KeyM">Map</button><button data-code="Escape" aria-label="Pause">II</button></div><div class=mini id=heat></div></div>
 <div id=turn></div><canvas id=miniMap></canvas><div id=cue></div><div id=bonus></div><div id=count></div>
 <div id=gauge><div class=row><span id=speed></span><div><span id=gear></span><small>MPH</small></div></div><div id=rpm><i></i></div><div class=row style="margin-top:5px"><small id=revs></small><small class=cyan>N₂O</small></div><div id=nitro><i></i></div></div>
 <div id=touch><div><button data-hold=KeyA>◀</button><button data-hold=KeyD>▶</button><button data-code=KeyF>F</button></div><div><button data-hold=Space>Slide</button><button data-hold=ShiftLeft>N₂O</button><button data-hold=KeyS>−</button><button data-hold=KeyW>+</button></div></div>`;
+$('rearView').onpointerdown = e => {
+  e.currentTarget.setPointerCapture(e.pointerId);
+  keys.KeyI = 1;
+};
+$('rearView').onlostpointercapture = () => (keys.KeyI = 0);
 hud.addEventListener('click', (e) => {
   if (e.target.dataset.code) press(e.target.dataset.code);
 });
@@ -1063,8 +1073,14 @@ function controls() {
       hit = (i) => b[i] > 0.46 && !(previousButtons[i] > 0.46);
     const menuHit = (i) => hit(controllers.nintendo && i < 2 ? 1 - i : i);
     const x = clamp(g.axes[0] || 0, -1, 1);
+    const zone = [0.05, 0.125, 0.20, 0.28][profile.stickZone ?? 1];
+    const curve = [1.55, 1, 0.74][profile.stickCurve ?? 1];
+    const axis = n => Math.sign(n) * clamp((abs(n) - 0.18) / 0.82, 0, 1);
     pad = {
-      turn: abs(x) < 0.125 ? 0 : (Math.sign(x) * (abs(x) - 0.125)) / 0.875,
+      turn: Math.sign(x) * Math.pow(max(0, (abs(x) - zone) / (1 - zone)), curve),
+      orbit: axis(g.axes[2] || 0),
+      lift: -(axis(g.axes[3] || 0)),
+      rear: g.axes[3] > 0.83 && abs(g.axes[2] || 0) < 0.32,
       gas: b[7] || 0,
       brake: b[6] || 0,
       drift: b[2] > 0.5,

@@ -41,6 +41,8 @@ const curve = (list, step = 45) => {
   return out;
 };
 'use strict';
+// Shared approach dimensions for paint, pedestrians and traffic stopping distance.
+const crossingCenter = 15.9, stopLine = 18, trafficStop = stopLine + 2.5;
 const roadTiles = [],
   roadGroups = new Map(),
   ads3D = [],
@@ -219,6 +221,7 @@ function surface(p) {
 }
 function roadStrip(points, width, id, lines = true) {
   if (width > 7) width *= width > 14 ? 1.15 : 1.3;
+  const paintPath = lines ? pathLen(points) : null;
   let pos = [],
     ix = [];
   for (let i = 0; i < points.length; i++) {
@@ -250,9 +253,10 @@ function roadStrip(points, width, id, lines = true) {
       }
     if (!lines) continue;
     // Trim paint at intersections, not at every bend in a continuous road.
-    const trim = id === 3 || id === 4 ? 0 : 15;
-    const start = i === 0 ? trim : 0,
-      end = !points[i + 2] ? trim : 0;
+    const trim = id === 3 || id === 4 ? 0 :
+      abs(a.x) <= 420 && abs(a.z) <= 420 && width >= 8 ? stopLine + 0.5 : 15;
+    const start = max(0, trim - paintPath.lengths[i]),
+      end = max(0, trim - (paintPath.length - paintPath.lengths[i + 1]));
     const run = len - start - end,
       center = (start - end) / 2;
     if (run < 0.1) continue;
@@ -1332,6 +1336,19 @@ function prepareCity() {
   for(let side of [-1,1]){
     for(let k=0;k<=6;k++)batch(-36+k*3.4,.031,65+side*5.35,.11,.025,4.8,0x9ea8bc);
     batch(-25.8,.031,65+side*7.7,20.5,.026,.115,0xebba6c);
+  }
+  // Flush driveway across the shoulder gap. Painted chevrons point into the aisle.
+  const entry = mesh(scene, planeGeo, wet, -14.6, 0.009, 65);
+  entry.rotation.x = -PI / 2;
+  entry.scale.set(3, 5.7, 1);
+  entry.layers.set(1);
+  roadTiles.push(entry);
+  for (const side of [-1, 1]) {
+    batch(-14.8, .055, 65 + side * 2.65, 3, .02, .13, 0xf7ce67);
+    for (const x of [-17.8, -32.5])
+      batch(x, .05, 65 + side * .46, 1.48, .02, .19, 0xe5ebfa, -side * .72);
+    for (let bay = 0; bay < 6; bay++)
+      batch(-34.3 + bay * 3.4, .048, 65 + side * 7.18, 1.84, .03, .21, 0xe1b655);
   }
   installLamps();
   flushWorld();
