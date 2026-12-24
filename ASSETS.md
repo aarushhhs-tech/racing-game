@@ -24,3 +24,5 @@ Models packaged as embedded GLB data, scaled and reoriented in game with wheel p
 - [2022 BMW M5 CS](https://sketchfab.com/3d-models/2022-bmw-m5-cs-dc34c3fd9056460da48317ce0ff6b998) by Ddiaz Design (https://sketchfab.com/ddiaz-design), CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
 - [Dodge Charger Police NYPD](https://sketchfab.com/3d-models/dodge-charger-police-nypd-578e2bfb9c8f415d932527a938e2fc64) by David_Holiday (https://sketchfab.com/David_Holiday), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 - [Porsche 911 GT3](https://sketchfab.com/3d-models/porsche-911-gt3-78d5c47ab2554c2592b7e499179a0792) by ChevroletSS (https://sketchfab.com/ChevroletSS), CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+Kenney Road Kit (CC0, kenney.nl) supplies highway gantries, service lanes and work barriers. Quaternius Stylized Nature MegaKit (CC0, quaternius.com) supplies Pine 5 and Medium Rock 1. Geometry normalized and repacked for instancing.

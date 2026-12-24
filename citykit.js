@@ -2,11 +2,12 @@
 // Kenney CC0 architecture, instanced per model and per 420 m cell so off-screen blocks are culled.
 const kitQueue = new Map();
 const kitNames = (prefix) => Object.keys(window.KIT).filter((n) => n.startsWith(prefix));
-function kitPlace(name, x, z, w, h, l, turn, tint) {
+function kitPlace(name, x, z, w, h, l, turn, tint, base = 0.2, local = false) {
   const key = name + '|' + round(x / 420) + '|' + round(z / 420);
   if (!kitQueue.has(key)) kitQueue.set(key, []);
-  const m = new T.Matrix4().makeScale(w, h, l).multiply(new T.Matrix4().makeRotationY((turn * PI) / 2));
-  kitQueue.get(key).push([m.setPosition(x, 0.2, z), new T.Color(tint)]);
+  const scale = new T.Matrix4().makeScale(w,h,l), spin = new T.Matrix4().makeRotationY(turn * PI/2);
+  const m = local ? spin.multiply(scale) : scale.multiply(spin);
+  kitQueue.get(key).push([m.setPosition(x, base, z), new T.Color(tint)]);
 }
 // style: 0 downtown, 1 neon, 2 industrial, 3 and 4 suburb. Returns false without the kit.
 function kitLot(x, z, w, l, h, style) {
@@ -41,17 +42,26 @@ function flushKit() {
       const body = make(source.p), windows = make(source.w);
       body.setAttribute('color', new T.BufferAttribute(bytes(source.c), 3, true));
       body.computeVertexNormals();
+      if (source.uv) {
+        body.setAttribute('uv',new T.BufferAttribute(new Float32Array(bytes(source.uv).buffer),2));
+        const map=new T.TextureLoader().load(source.map);
+        map.flipY=false;
+        map.colorSpace=T.SRGBColorSpace;
+        map.wrapS=map.wrapT=T.RepeatWrapping;
+        body.userData.leaf=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:0.28});
+      }
       geos[name] = [body, windows];
     }
     geos[name].forEach((geo, part) => {
       if (!geo.attributes.position.count) return;
-      const inst = new T.InstancedMesh(geo, part ? (+cx % 2 ? cool : glass) : solid, items.length);
+      const inst = new T.InstancedMesh(geo, part ? (+cx % 2 ? cool : glass) : (geo.userData.leaf || solid), items.length);
       items.forEach(([m, c], i) => {
         inst.setMatrixAt(i, m);
         if (!part) inst.setColorAt(i, c);
       });
       inst.computeBoundingSphere();
       scene.add(inst);
+      blocks.push(inst);
     });
   }
   kitQueue.clear();

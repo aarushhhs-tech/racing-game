@@ -1,0 +1,62 @@
+// Run all races using actual game physics and Three.js geometry without a GPU.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const THREE = require('../three.min.js');
+THREE.WebGLRenderer = class {
+  setSize() {}
+  setRenderTarget() {}
+  render() {}
+};
+THREE.TextureLoader.prototype.load=()=>new THREE.Texture();
+const noop = () => {};
+const gradient = () => ({ addColorStop: noop });
+const canvasContext = new Proxy(
+  { createLinearGradient: gradient, createRadialGradient: gradient },
+  {
+    get(target, k) {
+      return target[k] || noop;
+    },
+  },
+);
+const element = () => ({ appendChild: noop, getContext: () => canvasContext });
+const store = new Map();
+const context = vm.createContext({
+  console,atob,counts:{},
+  hud:{append:noop},
+  assert,
+  THREE,
+  window: { addEventListener: noop },
+  document: { createElement: element, getElementById: element },
+  innerWidth: 1100,
+  innerHeight: 670,
+  devicePixelRatio: 1,
+  localStorage: { getItem: (k) => store.get(k), setItem: (k, v) => store.set(k, v) },
+});
+for (const filename of [
+  'core.js',
+  'render.js',
+  'cars.js',
+  'metro.js',
+  'assets/kit.js','assets/scenery.js','citykit.js','world.js',
+  'expansion.js',
+  'game.js',
+  'life.js',
+  'effects.js',
+  ...(process.argv.includes('--impacts') ? ['district.js','social.js','life2.js','city.js','west.js','street.js','tests/impacts.js'] : ['tests/simulation.js']),
+]) {
+  if(filename==="street.js")vm.runInContext("ext.sheets={}",context);
+  if(filename==='world.js')vm.runInContext('const KIT=window.KIT; const kitOriginal=kitPlace;kitPlace=(n,...args)=>{counts[n]=(counts[n]||0)+1;kitOriginal(n,...args)}',context);
+  vm.runInContext(fs.readFileSync(path.resolve(__dirname, '..', filename), 'utf8'), context, { filename });
+}
+
+vm.runInContext(`
+  assert.equal(kitQueue.size,0);
+  for(const prefix of ['s:building','s:tree','i:building','c:building','road-','sign-highway','Pine_50','Rock_','construction-']){
+    const n=Object.entries(counts).reduce((sum,[k,v])=>sum+(k.startsWith(prefix)?v:0),0);
+    console.log(prefix,n);
+    assert.ok(n>0,prefix);
+  }
+  for (const mesh of blocks) assert.ok(Number.isFinite(mesh.boundingSphere.radius));
+`,context)

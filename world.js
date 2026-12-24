@@ -757,6 +757,10 @@ function docks() {
       batch(431.4, 0.46, bz, 1, 0.88, 35, 0x7f6652);
       batch(431.4, 0.92, bz, 1, 0.09, 34.6, 0xff7f18);
     }
+    if (window.KIT?.['construction-barrier0']) for (const dx of [367,373,379]) {
+      kitPlace('construction-barrier0',dx,z-48,1,1.15,3,1,0xffffff,.2,true);
+      registerSolid(dx,.7,z-48,3,1,1,0);
+    }
     smokestacks.push(point(408, z + 27, 1));
     let cx = 450;
     for (let k of [-1, 1]) batch(cx + k * 5, 14, z, 2, 28, 4, 0xdd5221, 0, lit, 0, k * 0.23);
@@ -1127,6 +1131,17 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
         z = f.z + sin(a) * d,
         h = 7 + rng() * 9;
       if(x < -1710 && z>20 && z<380)continue;
+      if (window.KIT?.Pine_50 && i % 3 === 0) {
+        const color = [0xbde0fa,0x94deb5,0xe4f6cb][i%5%3];
+        for (const part of ['Pine_50','Pine_51'])
+          kitPlace(part,x,z,h*.73,h,h*.71,2*a/PI,color,0,true);
+        registerSolid(x,h*.15,z,.8,h*.3,.8,0);
+        if (i%12===0) {
+          kitPlace('Rock_Medium_10',x+2,z,3.4,1.8,3,2*a/PI,0xbdd2ec,-.24,true);
+          registerSolid(x+2,.6,z,2.7,1.2,2.4,a);
+        }
+        continue;
+      }
       batch(x, h * 0.15, z, 0.8, h * 0.3, 0.8, 0x3a2a24);
       for (let k = 0; k < 3; k++) batch(x, h * (0.38 + k * 0.23), z, h * (0.48 - k * 0.13), h * 0.25, h * (0.48 - k * 0.13), [0x174f3e, 0x1f6b52, 0x2a8260][k], a);
     }
@@ -1262,7 +1277,10 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
           registerSolid(x,h/2,z,10,h,11,yaw);
           const u = cos(e.heading)*side, v = sin(e.heading)*side;
           kitPlace('s:tree-small',x-u*6-v*5,z-v*6+u*5,3,4+rng()*3,3,0,0xffffff);
-          batch(x-u*10,0.12,z-v*10,10,0.12,3,0x686577,yaw);
+          const length=abs(off)-e.width-5.5, center=5.5+length/2;
+          if (window.KIT['road-straight0'])
+            kitPlace('road-straight0',x-u*center,z-v*center,length,.1,4,2*yaw/PI,0xb8bdd3,0,true);
+          else batch(x-u*center,.06,z-v*center,length,.1,4,0x686577,yaw);
           rng();
           continue;
         }
@@ -1311,6 +1329,15 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
         }
       }
       if (n % 45 === 20 && [-1, 1].every((k) => surface({ x: x + c * (e.width + 1) * k, z: z + s * (e.width + 1) * k }).edge > 0.4)) {
+        if (window.KIT?.['sign-highway-wide0']) {
+          kitPlace('sign-highway-wide0',x,z,2.4,12,e.width*2+3,1+2*yaw/PI,0xffffff,y,true);
+          for (let side of [-1,1]) {
+            registerSolid(x+c*(e.width+1)*side,y+4.5,z+s*(e.width+1)*side,.65,9,.65,yaw);
+            const label=x < -800 ? 'WESTLINE' : z > 900 ? 'MIDTOWN' : x > 300 ? 'HARBOR' : 'PORT LUMA';
+            sign(x-s*1.25*side,y+10.35,z+c*1.25*side,yaw+(side<0?PI:0),e.width*1.38,2.7,label+'   /   EXPRESS','#0c414a','#e3ffec');
+          }
+          continue;
+        }
         for (let side of [-1, 1]) batch(x + c * (e.width + 1) * side, y + 4.5, z + s * (e.width + 1) * side, 0.6, 9, 0.6, 0x8792b4, yaw);
         batch(x, y + 9, z, e.width * 2 + 2.6, 0.6, 0.6, 0x8792b4, yaw);
         for (let side of [-1, 1]) {
