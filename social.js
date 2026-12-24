@@ -2,7 +2,7 @@
 // Each person has a local coordinate frame. Arms and legs are chains of joint-to-joint segments.
 (() => {
   const geo = new T.CylinderGeometry(0.46, 0.5, 1, 7);
-  const body = new T.InstancedMesh(geo, lit, 3900);
+  const body = new T.InstancedMesh(geo, lit, 5800);
   const canopies = new T.InstancedMesh(new T.CylinderGeometry(0.08, 0.69, 0.245, 10), lit, 200);
   canopies.frustumCulled = false;
   canopies.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -47,7 +47,7 @@
     addHeat(1);
   }
   function draw(a, x, z, bob, yaw, role, d) {
-    if (body.count > 3870 || d < 1.1) return;
+    if (body.count > 5750 || d < 1.1) return;
     let k = floor(a.phase * 147),
       scl = 0.88 + (k % 17) * 0.014,
       t = worldTime * (0.93 + (k % 7) * 0.024) + a.phase * 9;
@@ -110,6 +110,11 @@
       if (k % 4 === 0)
         piece(sway, hips + 0.35, 0.18 - lean, sway, hips + 0.81, 0.04 - lean, 0.32, hair[k % 5], 0.156);
       if (k % 5 === 1) piece(sway, hips + 0.824, -lean, sway, hips + 0.868, -lean, 0.34, top, 0.47);
+      // Belt, collar, nose and ears.
+      piece(0, hips - 0.045, 0, 0, hips + 0.025, -lean * 0.1, 0.455, 0x17131d, 0.32);
+      piece(sway, hips + 0.52, -lean, sway, hips + 0.575, -lean, 0.3, 0xe8e6ef, 0.29);
+      piece(sway, hips + 0.69, -lean - 0.15, sway, hips + 0.75, -lean - 0.17, 0.04, skinTone);
+      for (const s of [-1, 1]) piece(sway + s * 0.145, hips + 0.68, -lean, sway + s * 0.145, hips + 0.75, -lean, 0.035, skinTone);
       if (k % 3 === 0) piece(0, hips + 0.112, 0.22, sway, hips + 0.507, 0.221 - lean, 0.35, 0x222637, 0.173);
       piece(sway - 0.1, hips + 0.715, -lean - 0.15, sway + 0.1, hips + 0.715, -lean - 0.15, 0.045, 0x1a1522);
     }
@@ -136,6 +141,8 @@
         kz = sit ? -0.425 : sz * 0.48 - 0.083;
       piece(dx, hips, 0, dx, ky, kz, 0.188, jeans);
       piece(dx, ky, kz, dx * 1.31, ay, ankle, 0.145, jeans);
+      // Shoe soles.
+      if (near) piece(dx * 1.31, ay - 0.07, ankle + 0.08, dx * 1.31, ay - 0.07, ankle - 0.19, 0.145, 0xf1ede4, 0.035);
       if (near)
         piece(dx * 1.31, ay, ankle + 0.07, dx * 1.31, ay, ankle - 0.178, 0.131, k % 3 ? 0xd6e4ec : 0x362433);
       let ex = sway + s * 0.28,

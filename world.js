@@ -291,6 +291,17 @@ function roadStrip(points, width, id, lines = true) {
         stripe(width * s, 0.29, len + 0.32, 0xff9259, 0.89, 0.07);
       }
     }
+    // Ground-level streets get paved sidewalks, district-colored curbs, road studs and drain covers.
+    if (mid.y === 0 && a.y === b.y && id !== 3 && id !== 4) {
+      const kerb = [0x3fbfd0, 0xc8566a, 0x4f9c84, 0xd5b24a, 0xd9d8e6][avenue(mid.x, mid.z)];
+      for (let s of [-1, 1]) {
+        stripe(s * (width + 1.9), 2.7, run, 0x565570, 0.02, 0.03, center);
+        stripe(s * (width + 0.5), 0.24, run, kerb, 0.07, 0.13, center);
+        for (let j = 4; j < run; j += 6) stripe(s * (width + 1.9), 2.7, 0.07, 0x37364c, 0.038, 0.008, center + j - run / 2);
+        for (let j = 8; j < run; j += 14) stripe(s * (width - 0.95), 0.16, 0.3, 0xffc85a, 0.045, 0.03, center + j - run / 2);
+      }
+      for (let j = 17; j < run; j += 43) stripe(width * 0.27, 1.05, 1.05, 0x252737, 0.027, 0.012, center + j - run / 2);
+    }
     if (id === 1) continue;
     const divided = width >= 9 && id !== 4;
     if (divided) {
@@ -458,6 +469,8 @@ function lampPost(x,z,y=0,hue=0xb1dcff,height=7){
   requestedLights.push({x,z,y,hue,height});
 }
 function vacantCurb(x,z){
+  // Keep the two east expansion links clear of lamp posts.
+  if (x > 565 && (abs(z) < 32 || abs(z - 315) < 32)) return false;
   return surface({x,z}).edge>.42 &&
     !footprints.some(([u,v,w,l])=>abs(x-u)<w/2+.44&&abs(z-v)<l/2+.44);
 }
@@ -526,16 +539,19 @@ function furnishCurbs() {
   }
 }
 function building(x, z, w, l, h, id) {
+  const d = avenue(x, z);
   let warm = id === 1 || id === 2,
     accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);
-  footprints.push([x, z, w, l]);
+  footprints.push([x, z, w, l, h + 3]);
   batch(x, 0.08, z, w + 3.8, 0.27, l + 3.8, 0x272439);
-  batch(x, h / 2 + 1, z, w, h, l, 0xffffff, 0, facades[abs(round(x * 3 + z)) % 7]);
+  batch(x, h / 2 + 1, z, w, h, l, [0xc4e4ff, 0xffc9a8, 0x9fc4b4, 0xffedb0, 0xffffff][d], 0, facades[abs(round(x * 3 + z)) % 7]);
+  accent = [0x00f7fa, 0xff4f6d, 0x33d1a0, 0xffd23f, 0xf4f1ff][d];
   batch(x, 2.75, z, w + 0.45, 5.5, l + 0.45, 0x0c1027);
   batch(x, 5.59, z, w + 0.5, 0.19, l + 0.5, accent);
   batch(x, h + 1, z, w + 0.2, 0.19, l + 0.2, accent);
   batch(x, h + 2.1, z, w * 0.49, 2, l * 0.42, 0x161938);
   detailBuilding(x, z, w, l, h, warm, accent);
+  districtStyle(x, z, w, l, h, d, accent);
   for (let s of [-1, 1]) {
     batch(x + s * w * 0.495, h * 0.45 + 5, z + s * l * 0.5, 0.28, h * 0.9, 0.29, accent);
     for (let j = -2; j <= 2; j++) {
@@ -543,6 +559,34 @@ function building(x, z, w, l, h, id) {
       batch(x + s * (w / 2 + 0.26), 2.39, z + l * j * 0.18, 0.08, 3.95, l * 0.16, warm ? 0xa04a31 : 0x2b2a61);
     }
   }
+}
+// Prism Core spires, Ember Lane marquees, Breakwater stacks, Halo stripes, Cloudrise gardens.
+function districtStyle(x, z, w, l, h, d, accent) {
+  for (const s of [-1, 1]) {
+    const fz = z + s * (l / 2 + 0.45),
+      fx = x + s * (w / 2 + 0.45);
+    if (d === 0) {
+      batch(x + s * w * 0.3, h / 2 + 3, fz, 0.3, h - 6, 0.2, accent);
+    } else if (d === 1) {
+      batch(x, 6.6, fz, w * 0.85, 1.5, 0.3, 0x8a1f4d);
+      for (let j = -4; j <= 4; j++) batch(x + w * j * 0.09, 6.6, fz + s * 0.2, 0.45, 0.45, 0.12, 0xffd58a);
+      batch(fx, h * 0.5 + 3, z + l * 0.3, 0.4, h * 0.5, 1.6, 0xff4fa3);
+    } else if (d === 2) {
+      for (let y = 8; y < h; y += 4.5) batch(x, y, fz, w, 1.3, 0.18, 0x9a5236);
+      batch(x + s * w * 0.25, h + 5, z, 2, 8, 2, 0x8b5a48);
+      batch(x + s * w * 0.25, h + 9.2, z, 2.3, 0.6, 2.3, 0xe8e0d0);
+    } else if (d === 3) {
+      for (let j = -4; j <= 4; j++) batch(x + w * j * 0.1, 6.5, fz, w * 0.06, 1.4, 0.2, j % 2 ? 0x15151c : 0xffd23f);
+    } else {
+      for (let y = 9; y < h - 2; y += 6) {
+        batch(x, y, fz + s * 0.4, w * 0.8, 0.2, 1.3, 0xf4f1ff);
+        batch(x, y + 0.7, fz + s, w * 0.8, 1, 0.1, 0x9fdcff);
+      }
+      batch(x + s * w * 0.28, h + 2, z - l * 0.3, 0.4, 2, 0.4, 0x6b4a35);
+      batch(x + s * w * 0.28, h + 3.8, z - l * 0.3, 2.6, 2, 2.6, 0x3fae62);
+    }
+  }
+  if (d === 0) batch(x, h + 9, z, 0.7, 15, 0.7, accent);
 }
 // Extra depth: ledges, set-back crowns, blade signs, rooftop beacons and light spilling onto the pavement.
 function detailBuilding(x, z, w, l, h, warm, accent) {
@@ -554,6 +598,24 @@ function detailBuilding(x, z, w, l, h, warm, accent) {
     batch(x, h + 1 + top, z, w * 0.68, 0.25, l * 0.68, accent);
     batch(x, h + top + 4, z, 0.16, 6, 0.16, 0x59618a);
     batch(x, h + top + 7, z, 0.45, 0.45, 0.45, 0xff2448);
+  }
+  // Window mullions, framed doorways, a roof parapet, air units and water tanks.
+  for (let s of [-1, 1]) {
+    for (let j of [-0.3, -0.1, 0.1, 0.3]) {
+      batch(x + w * j, h / 2 + 3.6, z + s * (l / 2 + 0.07), 0.16, h - 5, 0.12, 0x2d3252);
+      batch(x + s * (w / 2 + 0.07), h / 2 + 3.6, z + l * j, 0.12, h - 5, 0.16, 0x2d3252);
+    }
+    batch(x, 1.65, z + s * (l / 2 + 0.38), 1.9, 3.1, 0.12, 0x8c93b8);
+    batch(x, 1.5, z + s * (l / 2 + 0.46), 1.5, 2.8, 0.1, 0x10142a);
+    batch(x + 0.45, 1.5, z + s * (l / 2 + 0.54), 0.08, 0.5, 0.06, 0xffd58a);
+    batch(x + s * w * 0.48, h + 1.5, z, 0.25, 0.9, l, 0x343a60);
+    batch(x, h + 1.5, z + s * l * 0.48, w, 0.9, 0.25, 0x343a60);
+    batch(x + s * w * 0.38, h + 1.6, z + s * l * 0.3, 1.8, 1.1, 1.4, 0x777f9e);
+    batch(x + s * w * 0.38, h + 2.2, z + s * l * 0.3, 1.2, 0.12, 0.9, 0x22263d);
+  }
+  if (v % 3 === 0) {
+    batch(x - w * 0.36, h + 2.9, z + l * 0.34, 2.2, 2.4, 2.2, 0x74503f);
+    batch(x - w * 0.36, h + 4.2, z + l * 0.34, 2.5, 0.25, 2.5, 0x3b2c30);
   }
   // Lit shopfronts with awnings along the pavement.
   for (let s of [-1, 1])
@@ -694,6 +756,38 @@ function docks() {
   for (let k = 0; k < 95; k++)
     batch(444 + rand() * 98, -1.22, rand() * 840 - 420, 2 + rand() * 15, 0.02, 0.15, 0x55567b);
 }
+// Freeway interchanges: a street link plus curved slip roads in both directions, with exit signs.
+function makeExits() {
+  const sides = [
+    [(d, t) => point(d, t), 0],
+    [(d, t) => point(-d, t), 0],
+    [(d, t) => point(t, d), PI / 2],
+    [(d, t) => point(t, -d), PI / 2],
+  ];
+  // Skip any interchange that would run through a building.
+  const clear = (path) =>
+    path.slice(1).every((b, i) => {
+      const a = path[i];
+      return [0, 0.2, 0.4, 0.6, 0.8, 1].every((k) => {
+        const x = a.x + (b.x - a.x) * k,
+          z = a.z + (b.z - a.z) * k;
+        return !footprints.some(([u, v, w, l]) => abs(x - u) < w / 2 + 9 && abs(z - v) < l / 2 + 9);
+      });
+    });
+  let exit = 1;
+  for (const [at, turn] of sides)
+    for (const o of [-280, 280]) {
+      const paths = [[at(420, o), at(490, o), at(560, o)]];
+      for (const k of [-1, 1])
+        paths.push(
+          [[490, 0], [505, 8], [525, 28], [545, 52], [560, 70]].map(([d, t]) => at(d, o + k * t)),
+        );
+      if (!paths.every(clear)) continue;
+      paths.forEach((path, i) => roadStrip(path, i ? 6.6 : 9, 3));
+      const board = at(582, o - 90);
+      sign(board.x, 7, board.z, turn, 15, 4, 'EXIT ' + exit++ + '  ///  CITY', '#0d5c3a', '#ffffff');
+    }
+}
 function makeLoop() {
   let coords = [];
   function line(x, z) {
@@ -718,13 +812,16 @@ function makeLoop() {
     roadStrip([point(420 * k, 0), point(560 * k, 0)], 10.8, 3);
     roadStrip([point(0, 420 * k), point(0, 560 * k)], 10.8, 3);
   }
+  makeExits();
   for (let i = 0; i < coords.length; i++) {
     let p = coords[i],
       tunnel = p.x === -560 && abs(p.z) < 363 && abs(p.z) > 50;
     if (i % 2 === 0 && min(abs(p.x), abs(p.z)) > 16)
       for (let s of [-1, 1]) {
         let yaw = angleTo(p, coords[(i + 1) % coords.length]);
-        lampPost(p.x + cos(yaw) * 18 * s, p.z + sin(yaw) * 18 * s, 0, 0x79dfff, 9);
+        const lx = p.x + cos(yaw) * 18 * s,
+          lz = p.z + sin(yaw) * 18 * s;
+        if (surface({ x: lx, z: lz }).edge > 1) lampPost(lx, lz, 0, 0x79dfff, 9);
       }
     if (tunnel) {
       batch(p.x, 9, p.z, 33, 1, 35.3, 0x171a2b);

@@ -148,6 +148,22 @@ function modelTrim(obj, id, front, back, paint, tails, detail) {
     [r, b, t] = back;
   const dark = 0x090e19,
     white = material(0xcbf7ff, false);
+  if (detail) {
+    for (const s of [-1, 1]) {
+      // Mirrors on stalks, door handles, shut lines, side skirts and exhaust tips.
+      box(obj, s * (b + 0.07), t + 0.04, f * 0.28, 0.16, 0.035, 0.05, dark);
+      box(obj, s * (b + 0.17), t + 0.08, f * 0.28, 0.11, 0.13, 0.22, paint);
+      box(obj, s * (b + 0.012), t - 0.06, 0.22, 0.025, 0.035, 0.17, 0xc9d3e6);
+      for (const z of [-0.45, 0.48]) box(obj, s * (b + 0.008), t - 0.22, z, 0.012, 0.36, 0.016, dark);
+      box(obj, s * (b - 0.02), 0.29, 0, 0.09, 0.09, 1.55, dark);
+      box(obj, s * b * 0.52, 0.31, r + 0.09, 0.15, 0.1, 0.12, 0xaab4c8);
+      box(obj, s * b * 0.52, 0.31, r + 0.155, 0.1, 0.06, 0.012, dark);
+    }
+    // Number plate, rear diffuser fins and a shark-fin antenna.
+    box(obj, 0, t - 0.25, r + 0.075, 0.42, 0.13, 0.018, 0xf2f2e8);
+    for (let k = -2; k <= 2; k++) box(obj, k * 0.17, 0.26, r + 0.02, 0.022, 0.13, 0.22, dark);
+    box(obj, 0, t + 0.56, r * 0.3, 0.035, 0.11, 0.2, dark).rotation.x = -0.3;
+  }
   const kind = [0, 1, 2, 3, 4, 4, 3, 1, 2, 0, 2, 3, 1, 1, 0, 4][id];
   for (let side of [-1, 1]) {
     const x = side * b * 0.64,

@@ -39,6 +39,7 @@ for (const filename of [
   'cars.js',
   'metro.js',
   'world.js',
+  'expansion.js',
   'game.js',
   'life.js',
   'effects.js',

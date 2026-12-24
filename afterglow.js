@@ -204,13 +204,8 @@
 (() => {
   if (!signals.length) return;
   const posts = signals.map((s) => s.post);
-  const cx = posts.reduce((n, p) => n + p.x, 0) / posts.length;
-  const cz = posts.reduce((n, p) => n + p.z, 0) / posts.length;
-  const reach = Math.max(...posts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
-  // Center, then north-west, north-east, south-west, south-east.
-  const colors = [0x35e6ff, 0xff4fa3, 0xffb23f, 0x7dff8a, 0xa678ff];
-  const area = (p) =>
-    Math.hypot(p.x - cx, p.z - cz) < reach * 0.3 ? 0 : 1 + (p.x > cx ? 1 : 0) + (p.z > cz ? 2 : 0);
+  const colors = [0x00f7fa, 0xff4f6d, 0x33d1a0, 0xffd23f, 0xf4f1ff];
+  const area = (p) => avenue(p.x, p.z);
   const group = new T.Group(), dummy = new T.Object3D();
   function place(list, shape, material, y) {
     const mesh = new T.InstancedMesh(shape, material, list.length);
@@ -244,14 +239,10 @@
   });
 })();
 
-// Entertainment area (the pink north-west corners): venue signs and sweeping spotlights.
+// Entertainment district (Ember Lane): venue signs and sweeping spotlights.
 (() => {
-  if (!signals.length) return;
-  const posts = signals.map((s) => s.post);
-  const cx = posts.reduce((n, p) => n + p.x, 0) / posts.length;
-  const cz = posts.reduce((n, p) => n + p.z, 0) / posts.length;
-  const reach = Math.max(...posts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
-  const area = posts.filter((p) => p.x <= cx && p.z <= cz && Math.hypot(p.x - cx, p.z - cz) >= reach * 0.3);
+  // Signs stand just outside the buildings of this district.
+  const area = footprints.filter((f) => avenue(f[0], f[1]) === 1).map(([x, z, w, l]) => ({ x, z: z + l / 2 + 1.5 }));
   if (!area.length) return;
   const venues = [['CLUB NOVA', '#ff4fa3'], ['RAMEN 24', '#ffb23f'], ['STARLITE DINER', '#35e6ff'], ['ARCADE', '#7dff8a'], ['KARAOKE', '#c59bff']];
   const materials = venues.map(([name, color]) => {
@@ -295,16 +286,11 @@
   };
 })();
 
-// Drift meet (the purple south-east corners): drift there to score, get paid and set a best.
+// Drift meet (Breakwater): drift there to score, get paid and set a best.
 (() => {
-  if (!signals.length) return;
-  const posts = signals.map((s) => s.post);
-  const cx = posts.reduce((n, p) => n + p.x, 0) / posts.length;
-  const cz = posts.reduce((n, p) => n + p.z, 0) / posts.length;
-  const reach = Math.max(...posts.map((p) => Math.hypot(p.x - cx, p.z - cz)));
-  const area = posts.filter((p) => p.x > cx && p.z > cz && Math.hypot(p.x - cx, p.z - cz) >= reach * 0.3);
-  if (!area.length) return;
-  const c = document.createElement('canvas');
+  // Signs stand just outside the buildings of this district.
+  const area = footprints.filter((f) => avenue(f[0], f[1]) === 2).map(([x, z, w, l]) => ({ x, z: z + l / 2 + 1.5 }));
+    const c = document.createElement('canvas');
   c.width = 512;
   c.height = 128;
   const g = c.getContext('2d');
@@ -329,7 +315,7 @@
     tick?.(dt);
     if (state !== 'drive') return;
     if (race || foot || ext.activeJob?.()) return (score = 0);
-    const near = area.some((p) => Math.hypot(p.x - player.x, p.z - player.z) < 35);
+    const near = avenue(player.x, player.z) === 2;
     if (near && !inside) toast('Drift meet: hold Space through a turn to score', 4);
     inside = near;
     if ((player.hits || 0) > damage && score > 0) {
