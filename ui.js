@@ -224,7 +224,7 @@ function shopScreen() {
       );
     })
     .join('');
-  if (shopFrom === 'drive')
+  if (shopFrom === 'drive' && profile.playerDamage)
     body += btn('repair', 'Repair ' + round(player.damage) + '% damage • Free', 'full');
   return shell('Kai Works', body);
 }
@@ -318,6 +318,7 @@ function preferences() {
       '</select></label><label class=row>Weather<select id=weather>' +
       selectOptions(weatherNames, profile.weather) +
       '</select></label>' +
+      btn('playerDamage', 'Your car damage & wear　' + (profile.playerDamage ? 'On' : 'Off'), 'full') +
       btn('audio', 'Sound　' + (profile.sound ? 'On' : 'Off'), 'full') +
       btn('cinema', 'Cinematics & camera motion　' + (profile.cinema ? 'On' : 'Off'), 'full') +
       btn('haptics', 'Vibration　' + (profile.vibration ? 'On' : 'Off'), 'full') +
@@ -574,6 +575,12 @@ function action(what) {
     case 'surrender':
       resume();
       arrest();
+      break;
+    case 'playerDamage':
+      profile.playerDamage = !profile.playerDamage;
+      if (!profile.playerDamage) player.damage = 0;
+      save();
+      refresh(true);
       break;
     case 'cinema':
     case 'haptics':
@@ -909,7 +916,7 @@ function hudUpdate() {
       '</b><small>' +
       profile.rep +
       ' REP　/　' +
-      (foot ? 'ON FOOT' : 100 - round(player.damage) + '% HP') +
+      (foot ? 'ON FOOT' : profile.playerDamage ? 100 - round(player.damage) + '% HP' : 'PROTECTED') +
       '</small>';
   if (race?.targetTime)
     card += '<small class=lime>TARGET ' + timer(race.targetTime) + ' • ' + timer(race.t) + '</small>';

@@ -247,7 +247,7 @@ function intersectsCourse(a) {
     if (closest(a, path.points[k - 1], path.points[k]).d < 19) return true;
   return false;
 }
-const trafficModels = Array.from({ length: 14 }, (_, i) => {
+const trafficModels = Array.from({ length: 20 }, (_, i) => {
   const c = vehicle(
     {
       ...profile.garage[[2, 1, 4, 3, 9, 6, 5][i % 7]],
@@ -292,7 +292,7 @@ function simulateTraffic(dt) {
     if (!foot && !explosion) vehicleContact(a,dt,true);
     pose(a.car,a,dt);
   }
-  ext.highwayContact?.(dt);
+
   let p = player;
   for (let k = 0; k < traffic.length; k++) {
     let a = traffic[k];
@@ -312,11 +312,14 @@ function simulateTraffic(dt) {
     }
     if (a.destroyed > 0) {
       slideVehicle(a,dt);
-      if (!a.ghost && !foot && !explosion && dist(player,a)<6.5) separateCars(a,true);
-      a.destroyed -= dt;
-      if (a.destroyed <= 0) {
-        a.s = (a.s + 125) % a.path.length;
-        a.damage = 0; a.kick = null; a.roll = 0; a.hit = false;
+      if (!a.ghost && !foot && !explosion) vehicleContact(a,dt,true);
+      // Tow only outside sight and away from the player.
+      a.destroyed = max(0.01, a.destroyed - dt);
+      if (a.destroyed <= 0.02 && dist(player,a)>185 && dist(cam.position,a)>185) {
+        a.damage = a.destroyed = a.roll = 0;
+        a.kick = null;
+        a.hit = false;
+        moveTraffic(a);
       }
       continue;
     }
@@ -344,10 +347,29 @@ function simulateTraffic(dt) {
           if (d > 0) room = min(room, d - 6.5);
         }
     }
-    if (dist(p, a) < 10 && abs(p.v) < 2 && !a.express) room = min(room, dist(p, a) - 7);
-    let desired = min(a.cruise, sqrt(10 * max(0, room)));
+    // Anticipate slower cars in the same lane, including stopped wrecks.
+    const wetRoad = profile.weather === 2;
+    const headway = wetRoad ? 1.45 : 1.05;
+    let desired = min(a.cruise * (wetRoad ? 0.81 : 1) * (1-(a.damage||0)*0.004),
+      sqrt((wetRoad ? 7 : 10)*max(0,room)));
+    if (!a.ghost && dist(p,a)<130) {
+      const sx=sin(a.yaw), sz=-cos(a.yaw);
+      const follow = b => {
+        if (b===a || b.ghost || abs(b.y-a.y)>1.8 ||
+            (b.v>1 && cos(b.yaw-a.yaw)<.65)) return;
+        const x=b.x-a.x, z=b.z-a.z, ahead=x*sx+z*sz;
+        if (ahead<=0 || ahead>65 || abs(x*sz-z*sx)>2.05) return;
+        const lead = max(0,(b.v||0)*cos(b.yaw-a.yaw));
+        const gap = max(0,ahead-5.4);
+        room=min(room,gap);
+        desired=min(desired, max(0, lead+(gap-2-lead*headway)*0.72));
+      };
+      follow(p);
+      for (const b of traffic) follow(b);
+      for (const b of worldCars) follow(b);
+    }
     a.brake = desired < a.v - 0.05 || desired < 0.4;
-    a.v = clamp(desired, max(0, a.v - dt * 8), a.v + dt * 3.9);
+    a.v = clamp(desired, max(0, a.v - dt * (room<8 ? 10 : 5.6)), a.v + dt * 3.2);
     a.s = (a.s + min(max(room, 0), a.v * dt)) % a.path.length;
     moveTraffic(a);
     slideVehicle(a,dt,true);
@@ -397,7 +419,11 @@ function separateCars(a, freeBody) {
   return true;
 }
 function vehicleContact(a, dt, freeBody = false) {
-  if (abs(player.y - a.y) > 1.65 || a.done || a.destroyed > 0) return;
+  if (abs(player.y - a.y) > 1.65 || a.done) return;
+  if (a.destroyed) {
+    if (dist(player,a)<6.5) separateCars(a,true);
+    return;
+  }
   const dx = a.x - player.x,
     dz = a.z - player.z;
   if (abs(dx) + abs(dz) > 28) {
@@ -466,6 +492,7 @@ function pursuit(dt) {
     if (dist(c,player)<6.5) vehicleContact(c,dt,true);
     if (explosion) return;
     let d = dist(c, player);
+    if (c.destroyed) continue;
     nearest = min(nearest, d);
     let target = player;
     if (d > 12) {
@@ -593,11 +620,22 @@ function updatePosts(view) {
   for (const p of breakawayPosts) {
     if (!p.fall) {
       if (abs(p.x-player.x)+abs(p.z-player.z)>20) continue;
-      const speed=carHit(p.x,p.z,p.y,0.2);
+      let speed=carHit(p.x,p.z,p.y,p.radius||.2);
+      if (p.ends) {
+        const [x,z]=p.ends;
+        speed=max(speed,carHit(p.x+x,p.z+z,p.y,p.radius),carHit(p.x-x,p.z-z,p.y,p.radius));
+      }
       if (speed<3) continue;
       const dir=player.yaw-(player.drift||0)+(player.v<0?PI:0);
       p.fall={at:worldTime,dx:sin(dir),dz:-cos(dir),speed:min(speed,48)};
-      player.v*=0.91;
+      const k=p.fall;
+      k.range=k.speed*.26;
+      for(let d=.4;d<k.range;d+=.4)
+        if(obstruction(p.x+d*k.dx,p.z+d*k.dz,p.y,p.radius||.25)) {
+          k.range=d-.4;
+          break;
+        }
+      player.v*=p.kind==='bin' ? .98 : .91;
       shake=max(shake,min(0.5,speed*0.012));
       rupture(p,false);
       for (const o of p.extras) o.visible=false;
@@ -606,7 +644,7 @@ function updatePosts(view) {
     const reset=t>18 && dist(p,view)>38 && dist(p,player)>22;
     if (k.still && !reset) continue;
     const flight=0.35+k.speed*0.016;
-    const slide=k.speed*0.26*(1-Math.exp(-2.6*t));
+    const slide=min(k.range,k.speed*.26*(1-Math.exp(-2.6*t)));
     const rise=9*t*max(0,flight-t);
     const tilt=min(1,t/flight)*PI/2;
     fallAxis.set(k.dz,0,-k.dx);
@@ -735,7 +773,17 @@ pools.instanceMatrix.setUsage(T.DynamicDrawUsage);
 scene.add(pools);
 function streetLighting(view) {
   pools.count = 0;
-  pools.material.opacity = profile.sky === 2 ? 0.045 : 0.24;
+  pools.material.opacity = .24 - .19*skyDome.material.uniforms.sun.value;
+  for (const model of trafficModels) {
+    const a=model.owner;
+    if (!a || a.destroyed || abs(a.pitch||0)>.045 || dist(view,a)>70) continue;
+    dummy.position.set(a.x+5*sin(a.yaw),a.y+.07,a.z-5*cos(a.yaw));
+    dummy.rotation.set(-PI/2,-a.yaw,0,'YXZ');
+    dummy.scale.set(5.8,11,1);
+    dummy.updateMatrix();
+    pools.setMatrixAt(pools.count,dummy.matrix);
+    pools.setColorAt(pools.count++,tempColor.set(0xffefd4));
+  }
   for (const p of roadLights) {
     if (p.fixture?.fall) continue;
     if (hypot(view.x - p.u, view.z - p.v) > [80, 115, 150][profile.quality] || pools.count >= 96) continue;
@@ -777,7 +825,7 @@ function animateCity(dt) {
   let p = driverPos(),
     view = cam.position;
   updatePosts(view);
-  streetLighting(view);
+
   lightMesh.count = peopleMesh.count = 0;
   for (let a of signals) {
     if (a.post.fixture?.fall) continue;
@@ -815,7 +863,7 @@ function animateCity(dt) {
         (dist(a,player)<12 || (a.x-view.x)*(lookPoint.x-view.x)+(a.z-view.z)*(lookPoint.z-view.z)>-30),
     )
     .sort((a, b) => dist(a, player) - dist(b, player));
-  let allowed = [6, 10, 14][profile.quality];
+  let allowed = [8, 14, 20][profile.quality];
   nearby.length=min(nearby.length,allowed);
   // Keep a vehicle's appearance stable while it passes the camera.
   for (let m of trafficModels)
@@ -830,7 +878,10 @@ function animateCity(dt) {
     m.owner = a;
     pose(m, a, dt);
   }
-  for (let o of worldCars) o.car.visible = dist(o, view) < [54, 77, 100][profile.quality];
+  for (let o of worldCars) {
+    o.car.visible = dist(o, view) < [54, 77, 100][profile.quality];
+    if (o.car.visible && o.damage>=55) pose(o.car,o,dt);
+  }
   for (let r of rivals)
     if (r.done) r.car.visible = false;
     else if (!r.done) {
@@ -847,6 +898,7 @@ function animateCity(dt) {
     driver.rotation.y = -foot.yaw;
     ext.stride?.(foot);
   }
+  streetLighting(view);
   updateShadows(view);
   racingLine();
   setGPSMarker();

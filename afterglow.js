@@ -26,7 +26,7 @@
   const base = ext.dynamics;
   ext.dynamics = (p, v) => {
     const f = base?.(p, v) || { grip: 1, brake: 1 };
-    const k = race ? 1 : 1 - wear() * 0.12;
+    const k = race || !profile.playerDamage ? 1 : 1 - wear() * 0.12;
     const real = life().real && !race;
     return { ...f, grip: f.grip * k * (real ? 0.82 : 1), brake: f.brake * k * (real ? 0.85 : 1) };
   };
@@ -38,7 +38,7 @@
     const km = (Math.abs(player.v) * dt) / 1000;
     const before = wear();
     life().km += km;
-    life().wear[profile.car] = Math.min(1, before + km * (0.004 + Math.abs(player.drift || 0) * 0.008));
+    if (profile.playerDamage) life().wear[profile.car] = Math.min(1, before + km * (0.004 + Math.abs(player.drift || 0) * 0.008));
     if (before < 0.6 && wear() >= 0.6) toast('Tyres and brakes are worn. Stop and press period (.) to service.', 5);
     const up = ranks[life().rank + 1];
     if (up && life().km >= up[1]) {
@@ -63,11 +63,12 @@
       const up = ranks[life().rank + 1];
       toast(
         ranks[life().rank][0] + ' · ' + life().km.toFixed(1) + ' km' + (up ? ' / ' + up[1] : '') +
-          ' · Wear ' + Math.round(wear() * 100) + '% · Service $' + cost(),
+          (profile.playerDamage ? ' · Wear ' + Math.round(wear() * 100) + '% · Service $' + cost() : ' · Protected'),
         5,
       );
     }
     if (e.code === 'Period') {
+      if (!profile.playerDamage) return toast('Your car is protected');
       if (Math.abs(player.v) > 1) return toast('Stop the car first');
       if (!cost()) return toast('No service needed');
       if (profile.cash < cost()) return toast('Service costs $' + cost());
@@ -360,3 +361,7 @@
   profile.owned.push(...missing);
   save();
 })();
+
+// Place curb items after road extensions and parked cars are registered.
+furnishCurbs();
+flushWorld();

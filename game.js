@@ -443,6 +443,10 @@ function shiftGear(dir) {
 }
 function moveRival(r, dt) {
   if (r.done || race.t < r.delay) return;
+  if (r.destroyed) {
+    slideVehicle(r,dt);
+    return;
+  }
   let path = race.e.route,
     type = race.e.type,
     local = r.run % path.length;
@@ -456,6 +460,7 @@ function moveRival(r, dt) {
     if (bend > 0.018) speed = min(speed, sqrt((260 * r.corner) / bend + 25 * ahead));
   }
   if (type === 'Drag') r.accel = race.e.d === 0 ? 8.3 : 9.2;
+  speed *= 1 - (r.damage || 0)*0.003;
   r.v = clamp(speed, r.v - dt * 17, r.v + dt * r.accel);
   r.run += r.v * dt;
   r.done = r.run >= race.e.distance;

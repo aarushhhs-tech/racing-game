@@ -382,7 +382,7 @@ function vehicle(c, detail = true) {
     side: T.DoubleSide,
     specular: 0xb9cffc,
     shininess: 65,
-    envMap: detail ? paintEnv : null,
+    envMap: paintEnv,
     combine: T.MixOperation,
     reflectivity: 0.19,
   });
@@ -630,7 +630,15 @@ function vehicle(c, detail = true) {
     original: new T.Color(c.color),
     radius: tireRadius,
   };
-  if (!detail) compactVehicle(obj);
+  if (!detail) {
+    for (const side of [-1,1]) {
+      box(obj,side*.991,base+.11,b-.17,.19,.082,.17,paint);
+      box(obj,side*.954,base-.13,.31,.036,.037,.215,trim);
+      beam(obj,[side*.697,h-.066,mix(b,k,.68)],[side*.866,base,mix(b,k,.68)],.054,trim);
+    }
+    box(obj,0,.352,r+.087,.43,.113,.014,0xbcc5ce,false);
+    compactVehicle(obj);
+  }
   obj.scale.set(widthScale, 1, lengthScale);
   scene.add(obj);
   return obj;
@@ -679,7 +687,18 @@ function pose(car, p, dt) {
     }
   }
   if(data.chassis)ext.motorParts?.(car,p,dt);
-  data.tails.color.set(p.brake ? 0xff6677 : 0xe90631);
+  if (p.destroyed) {
+    car.rotation.x-=.043;
+    car.rotation.z+=.045;
+  }
+  data.tails.color.set(p.destroyed ? (sin(worldTime*7)>0 ? 0xffa31a : 0x471b08) :
+    p.brake ? 0xff6677 : 0xe90631);
+  if (p.damage>=55 && p!==player && car.visible && state==='drive' &&
+      worldTime>=(p.nextSmoke||0) && dist(p,player)<70) {
+    p.nextSmoke=worldTime+(p.destroyed ? .13 : .32);
+    puff(p.x+1.5*sin(p.yaw),(p.y||0)+.95,p.z-1.5*cos(p.yaw),
+      p.destroyed?0x41434a:0xa6a7aa,.83,1.35,'smoke',.38,1.65,0);
+  }
   for (let i = 0; i < data.breakables.length; i++)
     data.breakables[i].visible = (p.damage || 0) < (i < 2 ? 36 + i * 19 : 72);
   data.paint.color.copy(data.original).multiplyScalar(1 - (p.damage || 0) * 0.0085);

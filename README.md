@@ -1,4 +1,11 @@
-# Apex Shift • Afterglow | V15 Streetline
+# Apex Shift • Afterglow | V16 Streetline
+
+## V16 collisions and city lighting
+
+- Your car starts protected. Impacts still push it, slow it down and interrupt clean driving. Enable Your car damage & wear in Settings & controls for repairs and wear.
+- Other vehicles can smoke, flash hazards and break down after a hard crash or repeated hits. Disabled street traffic gets towed when out of sight.
+- Traffic follows slower cars, leaves extra room in rain and casts light on the road. Brake reflections respond to braking and road moisture.
+- Planted trees, benches and bins break away on impact. Buildings stay fixed.
 
 ## V14 and V15 driving updates
 

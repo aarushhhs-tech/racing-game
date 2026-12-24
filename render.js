@@ -8,7 +8,8 @@ const scene = new T.Scene(),
 cam.layers.enable(1);
 scene.background = new T.Color('#0a1031');
 scene.fog = new T.FogExp2(0x212154, 0.00265);
-scene.add(new T.HemisphereLight(0xc2caff, 0x715393, 1.42));
+const skylight = new T.HemisphereLight(0xc2d7ff, 0x776464, 1.42);
+scene.add(skylight);
 let keyLight = new T.DirectionalLight(0xbedfff, 2.15);
 keyLight.position.set(-90, 170, 70);
 scene.add(keyLight);
@@ -100,7 +101,8 @@ const skyDome = mesh(
  vec3 dawn=mix(mix(vec3(1.,.23,.092),vec3(.96,.61,.48),morning),vec3(.045,.12,.42),h);
  float clouds=sin(d.x*16.+d.z*8.+seconds*.042+sin(d.y*65.))+sin(d.z*21.-d.y*29.+seconds*.02);
  col=mix(col,dawn,sun)+vec3(.034,.025,.064)*smoothstep(.6,2.,clouds)*(1.-h);
- col+=sun*vec3(1.,.6,.1)*(1.-smoothstep(.053,.057,distance(d,normalize(vec3(.23,.17,-1.)))));
+ float sd=distance(d,normalize(vec3(.23,.17,-1.)));
+ col+=sun*(vec3(1.,.84,.56)*(1.-smoothstep(.028,.031,sd))+vec3(.65,.32,.14)*exp(-sd*9.));
  gl_FragColor=vec4(mix(col,vec3(.14,.15,.24),haze),1.);}`,
   }),
 );
@@ -114,7 +116,9 @@ const wet = new T.ShaderMaterial({
     mirrorVP: { value: new T.Matrix4() },
     time: { value: 0 },
     headPower: { value: 1 },
-    wetness: { value: 0.58 },
+    wetness: { value: 0.32 },
+    daylight: { value: 0 },
+    stopGlow: { value: 0 },
     useMirror: { value: 1 },
     fogColor: { value: scene.fog.color },
     density: { value: 0.003 },
@@ -125,7 +129,7 @@ const wet = new T.ShaderMaterial({
   side: T.DoubleSide,
   vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
   fragmentShader: `
- varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float headPower;uniform float time,wetness,useMirror,density; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection; uniform float headPower;uniform float time,wetness,useMirror,density,daylight,stopGlow; uniform vec2 size,forward;uniform vec3 fogColor,car;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
  void main(){
  // Use the actual reflected view from the last refresh, even on skipped frames.
@@ -141,7 +145,7 @@ const wet = new T.ShaderMaterial({
  // Broad wet patches and finer aggregate stay anchored to the pavement.
  float clouds=sin(wp.x*.43+sin(wp.z*.61))*cos(wp.z*.32+sin(wp.x*.77));
  float puddle=.57+.32*smoothstep(-.35,.63,clouds)+.045*ripple;
- vec3 road=vec3(.013,.017,.036)*(.7+grain*.65);
+ vec3 road=mix(vec3(.013,.017,.032),vec3(.094,.088,.085),daylight)*(.7+grain*.65);
  float fresnel=clamp(1.-abs(cameraPosition.y-wp.y)/max(.1,d),.0,1.);
  road+=mirror*valid*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
  vec2 seam=abs(fract(wp.xz/vec2(6.,11.))-.5)*vec2(6.,11.);
@@ -149,8 +153,12 @@ const wet = new T.ShaderMaterial({
  road*=1.-.24*joint;
  road+=vec3(.007,.009,.014)*(.6+.4*clouds);
  vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
- road+=headPower*vec3(.26,.38,.55)*max(0.,1.-across/(2.+max(0.,along)*.21))*smoothstep(1.,4.,along)*(1.-smoothstep(4.,32.,along));
- road+=vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));
+ float level=1.-smoothstep(1.1,4.,abs(wp.y-car.y));
+ float width=.58+.15*max(0.,along);
+ vec2 beam=(vec2(across)+vec2(-.74,.74))/width;
+ vec2 lobes=exp(-beam*beam);
+ road+=level*headPower*vec3(.29,.34,.4)*(lobes.x+lobes.y)*smoothstep(1.4,3.,along)*(1.-smoothstep(4.,32.,along));
+ road+=level*stopGlow*vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));
  gl_FragColor=vec4(mix(road,fogColor,1.-exp(-density*d*density*d)),1.);
  }`,
 });
@@ -288,11 +296,18 @@ function render(viewCar, blur = 0) {
   sky.morning.value = profile.sky === 3 ? 0.5 + 0.5 * sin(worldTime / 67) : profile.sky === 2 ? 1 : 0;
   sky.seconds.value = worldTime;
   scene.fog.color.lerp(tempColor.set(0xd77065).lerp(dawnColor, sky.morning.value), day * 0.76);
-  keyLight.intensity = 2.15 + day * 1.7;
-  keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffb578), day);
+  const direct = [1,.78,.46,.32][w];
+  skylight.intensity = 1.32 + day*.65 + (1-direct)*.24;
+  keyLight.position.set(-90+113*day,170-153*day,70-170*day);
+  keyLight.intensity = (1.95 + day*1.7)*direct;
+  keyLight.color.set(0xbedfff).lerp(tempColor.set(0xffcf98), day);
+  edgeLight.intensity = .92-.63*day;
+  edgeLight.color.set(0xc385cb).lerp(tempColor.set(0xffe3be),day);
   const u = wet.uniforms;
-  u.headPower.value = profile.lightsOff ? 0 : 1;
-  u.wetness.value = [0.57, 0.72, 0.9, 0.61][w];
+  u.daylight.value = day*(.55+.45*direct);
+  u.headPower.value = profile.lightsOff ? 0 : 1-day*.68;
+  u.wetness.value = [.26,.69,.9,.46][w];
+  u.stopGlow.value = (player.brake ? 1 : .19)*(.28+.72*u.wetness.value);
   u.time.value = worldTime;
   u.density.value = scene.fog.density;
   u.car.value.copy(viewCar.position);

@@ -481,6 +481,50 @@ function installLamps(){
     roadLights.push({fixture,x,z,y,u:u+nx*1.5,v:v+nz*1.5,hue:a.hue});
   }
 }
+// Plantings and seats face the nearest road and share the lamp instance batches.
+function furnishCurbs() {
+  const random = seedRand(8196);
+  for (const lamp of roadLights) {
+    if (abs(lamp.y)>.08 || random()>.66) continue;
+    const yaw=atan2(lamp.u-lamp.x,lamp.v-lamp.z);
+    const dx=cos(yaw), dz=-sin(yaw);
+    for (const side of [-1,1]) {
+      const x=lamp.x+dx*side*4.5+dz*2.4, z=lamp.z+dz*side*4.5-dx*2.4;
+      if (worldCars.some(p=>hypot(p.x-x,p.z-z)<4) || (x>-46 && x<13 && z>24 && z<86) || !onLand(x,z) || ground(x,z)>.1 ||
+          surface({x,z}).edge<2 || obstruction(x,z,0,2,5) ||
+          breakawayPosts.some(p=>abs(x-p.x)+abs(z-p.z)<4)) continue;
+      const post=startPost(x,0,z);
+      const piece=(h,w,b,d,color,offset=0,angle=0)=>
+        batch(x-dz*offset,h,z+dx*offset,w,b,d,color,yaw+angle,lit);
+      if (side<0) {
+        post.kind='planter';
+        post.radius=.64;
+        piece(.27,1.13,.54,1.13,0x929290);
+        piece(.56,1.22,.12,1.22,0xb7b1a4);
+        piece(1.55,.24,2,.24,0x75513b);
+        const h=2.6+random()*.6;
+        piece(h,2.1,1.65,1.9,0x226051,0,.4);
+        piece(h+.6,1.72,1.4,1.79,random()>.5?0x508449:0x308568,0,-.3);
+        piece(h+1.32,1.15,.55,1.17,0x719954,0,.2);
+      } else if (random()<.5) {
+        post.kind='bin';
+        post.radius=.39;
+        piece(.5,.63,1,.63,0x344853);
+        piece(.87,.66,.09,.66,0xc3a45e);
+        piece(1.08,.73,.13,.73,0x657e80);
+      } else {
+        post.kind='bench';
+        post.radius=.36;
+        post.ends=[dx*.68,dz*.68];
+        for (const sign of [-1,1])
+          batch(x+dx*sign*.7,.23,z+dz*sign*.7,.11,.46,.55,0x364050,yaw,lit);
+        piece(.49,2,.12,.63,0xb67949);
+        piece(.73,2,.44,.09,0x905536,-.27);
+      }
+      assemblingPost=null;
+    }
+  }
+}
 function building(x, z, w, l, h, id) {
   let warm = id === 1 || id === 2,
     accent = ((w *= 0.84), (l *= 0.84), warm) ? pick([0xff833e, 0xffc564, 0xf84034]) : pick(neon);

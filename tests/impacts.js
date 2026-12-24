@@ -1,7 +1,7 @@
 'use strict';
 function toast() {}
 function isShowroom() { return false; }
-const townies = [];
+townies.length = 0;
 profile.sound = false;
 state = 'drive';
 setVehicle(1);
@@ -56,3 +56,30 @@ player.v=-12;
 assert.ok(carHit(player.x, player.z+2));
 assert.equal(carHit(player.x, player.z+2, 9),0);
 console.log('Vehicle displacement, cooldown, fixture motion, pedestrian recovery and reverse contact passed');
+furnishCurbs();
+flushWorld();
+const furniture=breakawayPosts.filter(p=>p.kind);
+console.log('Roadside objects', furniture.length);
+for (const kind of ['bench','planter','bin']) {
+  const item=furniture.find(p=>p.kind===kind);
+  assert.ok(item && item.parts.length>=3 && surface(item).edge>=2);
+  place(item,0);
+  player.v=30;
+  updatePosts(player);
+  assert.ok(item.fall);
+}
+place(parked,0);
+hitWait=1;
+impact(52,parked);
+assert.ok(parked.destroyed && parked.v===0 && player.damage===0);
+parked.car.visible=true;
+pose(parked.car,parked,dt);
+assert.ok(parked.nextSmoke>worldTime);
+const lampColor=parked.car.userData.tails.color.getHex();
+worldTime+=PI/7;
+pose(parked.car,parked,dt);
+assert.notEqual(parked.car.userData.tails.color.getHex(),lampColor);
+streetLighting(player);
+assert.ok(pools.count<=96);
+console.log('Street furniture, protected player, smoke and hazards passed');
+

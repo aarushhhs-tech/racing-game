@@ -65,23 +65,27 @@ function rupture(a, fire = false) {
   }
 }
 function impact(speed, other, wall = false) {
-  if (ext.relaxed?.()) return;
-  if (hitWait > 0 || explosion || speed < 4) return;
-  let harm = min(70, max(1, (speed - 3) * (wall ? 0.77 : 1.21) * stats.armor));
+  if (explosion || speed < 4) return;
+  // Every struck vehicle has its own damage state, independent of player immunity.
+  if (other && !other.destroyed) {
+    const previous = other.damage || 0;
+    other.damage = min(100, previous + (speed - 3) * 2.55);
+    if (other.damage >= 100) {
+      other.destroyed = 18;
+      other.v = 0;
+      other.brake = true;
+      rupture(other, true);
+    } else if (previous < 55 && other.damage >= 55) rupture(other, false);
+  }
+  if (hitWait > 0 || ext.relaxed?.()) return;
   ext.impact?.(speed);
   shake = min(0.75, speed * 0.016);
   hitWait = 0.61;
-  // Accumulate collision damage; relaxed mode still bypasses impacts.
-  player.damage = min(100, player.damage + harm);
-  player.hits = (player.hits || 0) + 1;
-  if (other) {
-    other.damage = min(100, (other.damage || 0) + harm * 1.65);
-    if (other.damage >= 100 && other.path) {
-      other.destroyed = 3;
-      other.v = 0;
-      rupture(other, true);
-    }
+  if (profile.playerDamage) {
+    const harm = clamp((speed-3)*(wall ? 0.77 : 1.21)*stats.armor,1,70);
+    player.damage = min(100, player.damage + harm);
   }
+  player.hits = (player.hits || 0) + 1;
   rupture(player, player.damage >= 100);
   noise(player.damage >= 100 ? 1.38 : 0.29, 0.39);
   if (player.damage >= 100) {
