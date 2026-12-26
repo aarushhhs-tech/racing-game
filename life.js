@@ -315,6 +315,44 @@ function slideVehicle(a, dt, routed = false) {
     a.kick = null; a.roll = 0;
   }
 }
+// Decide on staggered intervals, but recheck the blind spot as the car departs.
+function expressStep(a,p,k,dt){
+  const near=abs(a.x-p.x)+abs(a.z-p.z)<215;
+  if(a.merge){
+    const m=a.merge;
+    m.time+=dt;
+    const t=clamp((m.time-.55)/2.05,0,1);
+    a.lane=m.from+(m.to-m.from)*t*t*(3-2*t);
+    if(t>=1){a.merge=null;a.nextPass=worldTime+3;return;}
+    if(t>.4)return;
+  }
+  if(!near || a.ghost || a.kick || a.v<1 || worldTime<(a.nextPass||0))return;
+  a.nextPass=worldTime+(a.merge?.12:.32+.017*(k%7));
+  const target=a.merge?.to??(a.lane>7.6?5.2:10.7);
+  const sx=sin(a.yaw),sz=-cos(a.yaw);
+  let slow=false,clear=true;
+  function scan(b){
+    if(b===a||b.ghost||abs(b.y-a.y)>1.7)return;
+    const x=b.x-a.x,z=b.z-a.z;
+    if(abs(x)+abs(z)>105)return;
+    const d=x*sx+z*sz,side=-x*sz+z*sx;
+    const speed=(b.v||0)*cos((b.yaw||0)-a.yaw);
+    if(abs(side)<2.3 && d>6 && d<max(32,a.v*2.3) && speed<a.cruise-1.4)slow=true;
+    if(abs(side+a.lane-target)<2.65 || (b.path===a.path && b.merge?.to===target)){
+      if(d> -12-max(0,speed-a.v)*2.6 && d<max(19,a.v*.93)+max(0,a.v-speed)*2.5)clear=false;
+    }
+  }
+  scan(p);
+  for(const b of traffic)if(b.express)scan(b);
+  for(const b of cops)scan(b);
+  if(a.merge){
+    if(!clear){a.merge=null;a.returnLane=a.lane>7.6?10.7:5.2;a.nextPass=worldTime+2;}
+    return;
+  }
+  if(clear && !a.returnLane && (slow || (a.lane<7.6 && a.cruise<26)) &&
+    abs(delta(along(a.path,(a.s+55)%a.path.length).yaw-a.yaw))<.15)
+    a.merge={from:a.lane,to:target,time:0};
+}
 function simulateTraffic(dt) {
   for (const a of worldCars) {
     if (!a.kick && dist(a,player)>8) { a.hit=false; continue; }
@@ -353,8 +391,12 @@ function simulateTraffic(dt) {
       }
       continue;
     }
-    if (!race && a.express && a.s % 640 < 190) {
-      a.lane = approach(a.lane, (floor(a.s / 640) + k) % 2 ? 5.2 : 10.7, 0.67, dt);
+    if(a.express && !race){
+      if(a.returnLane){
+        a.lane=approach(a.lane,a.returnLane,3,dt);
+        if(abs(a.lane-a.returnLane)<.03)a.returnLane=0;
+      }
+      expressStep(a,p,k,dt);
     }
     let room = Infinity;
     if (a.fleet) {
@@ -371,7 +413,7 @@ function simulateTraffic(dt) {
         room = gap - trafficStop;
       let base = floor(k / 4) * 4;
       for (let m = base; m < base + 4; m++)
-        if (m !== k) {
+        if (m !== k && !traffic[m].ghost && !traffic[m].destroyed) {
           let other = traffic[m],
             d = (other.s - a.s + a.path.length) % a.path.length;
           if (d > 0) room = min(room, d - 6.5);
@@ -395,6 +437,23 @@ function simulateTraffic(dt) {
         desired=min(desired, max(0, lead+(gap-2-lead*headway)*0.72));
       };
       follow(p);
+      for(const c of cops)follow(c);
+      // Yield to a car still clearing the junction, even after the light changes.
+      if(!a.express && !a.fleet){
+        const junction=a.crossings.find(d=>d>=a.s);
+        const stop=junction-a.s-trafficStop;
+        if(stop>=0 && stop<30){
+          const center=along(a.path,junction);
+          for(const b of traffic){
+            if(b.ghost||b.axis===a.axis||b.express||b.fleet||abs(b.y-a.y)>1.5)continue;
+            if(abs(b.x-center.x)<14 && abs(b.z-center.z)<14 && dist(b,a)<32){
+              room=min(room,stop);
+              desired=min(desired,sqrt(10*stop));
+              break;
+            }
+          }
+        }
+      }
       for (const b of traffic) follow(b);
       for (const b of worldCars) follow(b);
     }

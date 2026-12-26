@@ -1,6 +1,6 @@
-# Apex Shift • Afterglow | V19.7 • Nightfall
+# Apex Shift • Afterglow | V20.0 • Living City
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=19.7)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.0)
 
 ## V19 Nightfall
 

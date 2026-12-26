@@ -44,7 +44,7 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V19.7</b> <span class="cyan hideSmall"> /  ' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V20.0</b> <span class="cyan hideSmall"> /  ' +
     (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
     '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
@@ -86,7 +86,7 @@ function homeScreen() {
   let count = events.filter((e) => e.boss && profile.won.includes(e.id)).length;
   return (
     bar() +
-    '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>NIGHTFALL</div><div class=nav>' +
+    '<section class=hero><div class=brand>APEX<b>SHIFT</b></div><div class=subtitle>LIVING CITY</div><div class=nav>' +
     primary('drive', 'Enter city') +
     btn('quick', 'Quick play <span class=cyan>▶</span>') +
     btn('map', 'City map <span class="numbers cyan">' + count + ' / 5 BOSSES</span>') +

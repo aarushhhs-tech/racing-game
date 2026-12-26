@@ -143,3 +143,17 @@ assert.ok(broadside.kick.lift>1 && abs(broadside.kick.bank)>2);
 for(let i=0;i<78;i++) slideVehicle(broadside,dt);
 assert.ok(!broadside.kick.flight && !broadside.kick.lift && !broadside.kick.bank);
 console.log('Broadside impact, glass, airborne roll and landing passed');
+{
+ const test={x:0,z:0,y:0,s:0,path:pathLen([point(0,0),point(0,-200)]),v:26,cruise:28,lane:10.7,yaw:0};
+ const lead={x:0,y:0,z:-34,v:14,yaw:0,express:true};
+ const closing={x:-5.5,y:0,z:19,v:38,yaw:0,express:true};
+ const original=traffic.splice(0,traffic.length,lead,closing);
+ expressStep(test,lead,1,dt);
+ assert.ok(!test.merge,'fast car approaching in passing lane');
+ traffic.pop();test.nextPass=0;expressStep(test,lead,1,dt);
+ assert.equal(test.merge.to,5.2);
+ for(let i=0;i<260;i++)expressStep(test,lead,1,dt);
+ assert.equal(test.lane,5.2);
+ traffic.splice(0,traffic.length,...original);
+ console.log('Overtaking and blind spot checks passed');
+}
