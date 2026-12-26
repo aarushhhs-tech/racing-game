@@ -157,3 +157,18 @@ console.log('Broadside impact, glass, airborne roll and landing passed');
  traffic.splice(0,traffic.length,...original);
  console.log('Overtaking and blind spot checks passed');
 }
+{
+  const m=trafficModels[0], a={...home,yaw:0,v:20,lane:10.7,merge:{from:10.7,to:5.2}};
+  m.visible=true;m.owner=a;worldTime=0;
+  streetLighting(home);
+  assert.equal(bulbs.count,4);
+  assert.ok(pools.count>=2);
+  const amber=bulbs.instanceColor.array[0];
+  worldTime=.5;
+  streetLighting(home);
+  assert.ok(bulbs.instanceColor.array[0]<amber);
+  m.owner=null;m.visible=false;
+  assert.ok(ext.shopFronts.length>0);
+  for(const f of ext.shopFronts)assert.ok(surface(f).edge>3);
+  console.log('Indicators, traffic lighting and store clearance passed');
+}

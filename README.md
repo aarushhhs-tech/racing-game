@@ -1,6 +1,10 @@
-# Apex Shift • Afterglow | V20.0 • Living City
+# Apex Shift • Afterglow | V20.1 • Living City
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.0)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.1)
+
+## V20 Living City
+
+In free roam, freeway drivers signal before passing slower cars. They check for approaching traffic in the other lane. Downtown drivers wait for crossing vehicles to clear. Look for the new shop windows, pedestrians and colored reflections along the main avenues after dark.
 
 ## V19 Nightfall
 

@@ -53,6 +53,7 @@ for (const filename of [
 
 vm.runInContext(`
   if(ext.tunnelRoads) {
+    console.log("Shop fronts",ext.shopFronts.length);
     console.log('Tunnel segments',ext.tunnelRoads.length);
     assert.ok(ext.tunnelRoads.length>10);
     for(const e of ext.tunnelRoads)assert.ok(ext.cover(e.a));

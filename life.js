@@ -966,57 +966,69 @@ function makeMetro() {
   return train;
 }
 const nightTrain = makeMetro();
-// A single instanced layer adds local pools of light without shadow maps or a light per pole.
-const pools = new T.InstancedMesh(
-  planeGeo,
-  new T.MeshBasicMaterial({
-    map: softDot,
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-  }),
-  96,
-);
-pools.frustumCulled = false;
-pools.layers.set(1);
-pools.instanceMatrix.setUsage(T.DynamicDrawUsage);
-scene.add(pools);
-function streetLighting(view) {
-  pools.count = 0;
-  pools.material.opacity = .24 - .19*skyDome.material.uniforms.sun.value;
-  for (const model of trafficModels) {
-    const a=model.owner;
-    if (!a || a.destroyed || abs(a.pitch||0)>.045 || dist(view,a)>70) continue;
-    dummy.position.set(a.x+5*sin(a.yaw),a.y+.07,a.z-5*cos(a.yaw));
-    dummy.rotation.set(-PI/2,-a.yaw,0,'YXZ');
-    dummy.scale.set(5.8,11,1);
-    dummy.updateMatrix();
+  // Reuse one transparent batch for projected light and one for lamp lenses.
+  const pools=new T.InstancedMesh(planeGeo,new T.MeshBasicMaterial({
+    map:softDot,transparent:true,blending:T.AdditiveBlending,depthWrite:false
+  }),128);
+  const bulbs=new T.InstancedMesh(cubeGeo,unlit,128);
+  for(const m of [pools,bulbs]){
+    m.layers.set(1);m.count=0;m.frustumCulled=false;
+    m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);
+  }
+  ext.streetPools=pools;
+  const lampTint=new T.Color();
+  function stampPool(x,y,z,yaw,w,l,color,energy,pitch=0){
+    if(pools.count>=128)return;
+    dummy.position.set(x,y+.064,z);
+    dummy.rotation.set(pitch-PI/2,-yaw,0,'YXZ');
+    dummy.scale.set(w,l,1);dummy.updateMatrix();
     pools.setMatrixAt(pools.count,dummy.matrix);
-    pools.setColorAt(pools.count++,tempColor.set(0xffefd4));
+    pools.setColorAt(pools.count++,lampTint.set(color).multiplyScalar(energy));
   }
-  for (const c of cops) {
-    if (c.destroyed || dist(c,view)>85 || pools.count>93) continue;
-    const side=sin(worldTime*18+c.slot)>0 ? 1 : -1;
-    dummy.position.set(c.x+side*1.4*cos(c.yaw),c.y+.085,c.z+side*1.4*sin(c.yaw));
-    dummy.rotation.set(-PI/2,0,0);
-    dummy.scale.set(10,10,1);
-    dummy.updateMatrix();
-    pools.setMatrixAt(pools.count,dummy.matrix);
-    pools.setColorAt(pools.count++,tempColor.set(side>0?0x2479ff:0xff133e));
-  }
-  for (const p of roadLights) {
-    if (p.fixture?.fall) continue;
-    if (hypot(view.x - p.u, view.z - p.v) > [80, 115, 150][profile.quality] || pools.count >= 96) continue;
-    dummy.position.set(p.u, p.y + 0.065, p.v);
-    dummy.rotation.set(-PI / 2, 0, 0);
-    dummy.scale.set(14, 14, 1);
-    dummy.updateMatrix();
-    pools.setMatrixAt(pools.count, dummy.matrix);
-    pools.setColorAt(pools.count++, tempColor.set(p.hue));
-  }
-  pools.instanceMatrix.needsUpdate = true;
-  if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-}
+  function streetLighting(view){
+    bulbs.count=pools.count=0;
+    const range=[42,70,95][profile.quality];
+    const night=1-.88*wet.uniforms.daylight.value;
+    const shine=night*(profile.weather===2?1.3:1);
+    for(const m of trafficModels){
+      const a=m.owner;
+      if(!m.visible||!a||dist(view,a)>range)continue;
+      const dx=sin(a.yaw),dz=-cos(a.yaw),slope=a.pitch||0;
+      if(!a.destroyed){
+        stampPool(a.x+dx*6,a.y+6*sin(slope),a.z+dz*6,a.yaw,6,13,0xc3e4ff,.38*shine,slope);
+        stampPool(a.x-dx*2.6,a.y-2.6*sin(slope),a.z-dz*2.6,a.yaw,4,4.8,0xff1920,a.brake?.56:.13*shine,slope);
+      }
+      for(const side of [-1,1]){
+        const flash=(a.destroyed || (a.merge && Math.sign(a.merge.to-a.merge.from)===side)) && worldTime% .72<.36;
+        if(a.destroyed&&!flash)continue;
+        for(const end of [-1,1]){
+          const x=a.x+dx*end*2.12-dz*side*.71,z=a.z+dz*end*2.12+dx*side*.71;
+          const c=flash?0xff9100:end>0?0xc3efff:0xff122a;
+          const i=bulbs.count++;
+          dummy.position.set(x,a.y+.67+end*2.12*sin(slope),z);
+          dummy.rotation.set(slope,-a.yaw,0,'YXZ');dummy.scale.set(.34,.12,.18);dummy.updateMatrix();
+          bulbs.setMatrixAt(i,dummy.matrix);
+          bulbs.setColorAt(i,lampTint.setHex(c).multiplyScalar(flash?3:end<0&&a.brake?2.4:1.12));
+        }
+      }
+    }
+    for(const f of ext.shopFronts||[])if(dist(f,view)<range)
+      stampPool(f.x-f.side*4,0,f.z,0,9,15,f.hue,.31*shine);
+    for(const c of cops){
+      if(c.destroyed || dist(c,view)>85)continue;
+      const side=sin(worldTime*18+c.slot)>0?1:-1;
+      stampPool(c.x+side*1.4*cos(c.yaw),c.y,c.z+side*1.4*sin(c.yaw),0,10,10,side>0?0x2479ff:0xff133e,.35*shine);
+    }
+    for(const l of roadLights){
+      if(l.fixture?.fall || abs(l.x-view.x)+abs(l.z-view.z)>range || abs(l.y-view.y)>14)continue;
+      stampPool(l.u,l.y,l.v,0,13,13,l.hue,.2*shine);
+    }
+    dummy.rotation.order='XYZ';
+    for(const m of [pools,bulbs]){
+      m.instanceMatrix.needsUpdate=true;
+      if(m.instanceColor)m.instanceColor.needsUpdate=true;
+    }
+  };
 // Shared contact shadows follow parked and moving cars in one draw.
 const fleetShadows=new T.InstancedMesh(planeGeo,asphaltShadow,96);
 fleetShadows.layers.set(1);

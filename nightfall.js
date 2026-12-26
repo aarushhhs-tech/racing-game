@@ -216,3 +216,42 @@
   ].map(([x,z,name,info])=>({x,z,y:0,name,info,c:'#ff91c5'})));
   flushWorld();
 })();
+
+// Living City. Find open frontage along straight downtown blocks.
+(() => {
+  const fronts=ext.shopFronts=[];
+  const shops=[['LOOP   /   VINYL',0xef5795],['NORTH   COFFEE',0xffab50],
+    ['24   MART',0x4ce8b2],['SOL   /   PHOTO',0x789aff]];
+  for(const x0 of [0,140,-140,280,-280])for(let j=-3;j<3;j++){
+    const pts=coreLink(false,x0,j*140);
+    if(pts.length!==2)continue;
+    for(const side of [1,-1]){
+      const x=x0+side*18.9,z=j*140+(side>0?41:99);
+      if(abs(x0)<1 && j===0 || fronts.length>=24)continue;
+      if([-6,-3,0,3,6].some(t=>surface({x,z:z+t}).edge<3.6 ||
+          obstruction(x,z+t,0,1.7,5) || roadLights.some(l=>hypot(x-l.x,z+t-l.z)<2)))continue;
+      const k=fronts.length%4,[name,hue]=shops[k];
+      fronts.push({x,z,side,hue});
+      const panel=(depth,y,t,d,h,w,c)=>batch(x-side*depth,y,z+t,d,h,w,c);
+      panel(0,2.38,0,2,4.76,12.4,0x171829);
+      panel(1.11,2,0,.18,3.7,12.1,0x263555);
+      panel(1.13,4.45,0,.31,1.24,12.5,0x080e21);
+      panel(1.52,3.67,0,1.65,.16,12.7,0x12152a);
+      panel(2.35,3.63,0,.12,.14,12.7,hue);
+      for(let n=-3;n<=3;n++){
+        panel(1.24,1.93,n*1.69,.1,3.29,1.59,n===0?0x121b2b:0x584262);
+        panel(1.31,3.3,n*1.69,.1,.09,1.51,0xffe2ac);
+        if(n===0){panel(1.33,1.42,.48,.08,.64,.06,hue);continue;}
+        for(let row=0;row<3;row++){
+          panel(1.36,.7+row*.75,n*1.69,.13,.06,1.5,0x12152b);
+          for(let b=-1;b<=1;b++)panel(1.35,.98+row*.75,n*1.69+b*.42,.1,
+            .34+.1*sin(b+n+row),.32,[hue,0xffcb91,0x84a5c0,0x29548b][(n+row+b+8)%4]);
+        }
+      }
+      sign(x-side*1.32,4.44,z,-side*PI/2,10.3,1.15,name,'#080e21','#'+hue.toString(16));
+      native(x-side*2.27,z-2.4,'phone',side*PI/2);
+      native(x-side*2.46,z+2.8,'chat',side*PI/2);
+    }
+  }
+  flushWorld();
+})();
