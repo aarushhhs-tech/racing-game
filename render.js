@@ -144,9 +144,9 @@ const wet = new T.ShaderMaterial({
     forward: { value: new T.Vector2() },
   },
   side: T.DoubleSide,
-  vertexShader: `varying vec3 wp;void main(){vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
+  vertexShader: `attribute vec4 roadData; varying vec4 lane; varying vec2 style; varying vec3 wp;void main(){lane=roadData;style=uv;vec4 a=modelMatrix*vec4(position,1.);wp=a.xyz;gl_Position=projectionMatrix*viewMatrix*a;}`,
   fragmentShader: `
- varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection,asphalt,asphaltN,asphaltR,pitLane; uniform float headPower;uniform float time,wetness,useMirror,density,daylight,stopGlow; uniform vec2 size,forward;uniform vec3 fogColor,car;
+ varying vec4 lane; varying vec2 style; varying vec3 wp; uniform mat4 mirrorVP; uniform sampler2D reflection,asphalt,asphaltN,asphaltR,pitLane; uniform float headPower;uniform float time,wetness,useMirror,density,daylight,stopGlow; uniform vec2 size,forward;uniform vec3 fogColor,car;
  float hash(vec2 p){return fract(sin(dot(p,vec2(13.27,43.29)))*4615.17);}
  void main(){
  // Use the actual reflected view from the last refresh, even on skipped frames.
@@ -173,10 +173,25 @@ const wet = new T.ShaderMaterial({
  road*=mix(1.,clamp(.4+1.4*tar+dot(grit,vec2(.42,.34)),.47,1.54),detail);
  puddle=clamp(puddle+(.55-rough)*.51+.19*sin(wp.x*.62+tar*4.)*cos(wp.z*.84),.16,1.);
  road+=mirror*valid*useMirror*wetness*puddle*fresnel*mix(.75,.09,smoothstep(.15,3.,wp.y));
- vec2 seam=abs(fract(wp.xz/vec2(6.,11.))-.5)*vec2(6.,11.);
- float joint=(1.-smoothstep(.01,.052,min(seam.x,seam.y)))*(1.-smoothstep(8.,34.,d));
- road*=1.-.24*joint;
- road+=vec3(.007,.009,.014)*(.6+.4*clouds);
+ // Signed cross-section and chainage interpolate through the actual road mesh.
+ float x=abs(lane.x),w=lane.y,s=lane.z;
+ float aa=clamp(fwidth(lane.x)*.65,.012,.29);
+ float longitudinal=clamp(fwidth(s)*.6,.02,1.);
+ float painted=step(3.,w)*step(style.y,min(s,lane.w-s));
+ float divided=step(9.,w)*(1.-step(3.5,style.x));
+ float alley=1.-step(.4,abs(style.x-1.));
+ float centerDist=mix(x,abs(x-.19),divided);
+ float yellow=(1.-smoothstep(.074-aa,.074+aa,centerDist))*(1.-alley);
+ float white=1.-smoothstep(.091-aa,.091+aa,abs(x-w+.46));
+ float dash=1.-smoothstep(1.85-longitudinal,1.85+longitudinal,abs(mod(s,11.)-5.5));
+ float divider=1.-smoothstep(.088-aa,.088+aa,abs(x-.5*w));
+ white=max(white,divider*dash*step(8.,w)*(1.-alley));
+ float track=abs(abs(mod(x,max(1.,w*.5))-.25*w)-.82);
+ float polished=1.-smoothstep(.08,.52,track+.13*grit.x);
+ float verge=smoothstep(w-1.65,w+.2,x);
+ road*=1.-painted*detail*(.29*verge+.16*polished);
+ road+=painted*polished*wetness*detail*vec3(.007,.009,.014);
+ road+=vec3(.006,.008,.013)*(.6+.4*clouds);
  vec2 off=wp.xz-car.xz;float along=dot(off,forward);float across=abs(dot(off,vec2(forward.y,-forward.x)));
  float level=1.-smoothstep(1.1,4.,abs(wp.y-car.y));
  float width=.58+.15*max(0.,along);
@@ -184,9 +199,14 @@ const wet = new T.ShaderMaterial({
  vec2 lobes=exp(-beam*beam);
  road+=level*headPower*vec3(.29,.34,.4)*(lobes.x+lobes.y)*smoothstep(1.4,3.,along)*(1.-smoothstep(4.,32.,along));
  road+=level*stopGlow*vec3(.58,.005,.02)*exp(-abs(across-.74)*3.)*smoothstep(1.6,2.4,-along)*(1.-smoothstep(2.,7.,-along));
+ float wear=mix(1.,clamp(.82+.36*tar+.22*grit.x+.15*(grain-.5),.52,1.),detail);
+ float visibility=painted*wear*min(1.,.115/aa)*(1.-smoothstep(68.,205.,d));
+ vec3 ink=mix(vec3(.74,.81,.88),vec3(1.,.57,.095),yellow);
+ road=mix(road,ink*(.61+.27*daylight)+road*.43,visibility*max(white,yellow));
  gl_FragColor=vec4(mix(road,fogColor,1.-exp(-density*d*density*d)),1.);
  }`,
 });
+wet.defaultAttributeValues.roadData=[0,0,0,0];
 const postScene = new T.Scene(),
   ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
 const vertex = 'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy*2.,0.,1.);}';

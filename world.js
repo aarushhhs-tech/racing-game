@@ -235,6 +235,9 @@ function surface(p) {
 function roadStrip(points, width, id, lines = true) {
   if (width > 7) width *= width > 14 ? 1.15 : 1.3;
   const paintPath = lines ? pathLen(points) : null;
+  const markings=[], style=[];
+  const setback=id===3 || id===4?0:
+    abs(points[0].x)<=420 && abs(points[0].z)<=420 && width>=8 ? stopLine+.5 : 15;
   let pos = [],
     ix = [];
   for (let i = 0; i < points.length; i++) {
@@ -242,8 +245,19 @@ function roadStrip(points, width, id, lines = true) {
       b = points[i + 1],
       last = points[i - 1],
       yaw = angleTo(last || a, b || a);
-    for (let s of [-1, 1])
-      pos.push(a.x + s * (width + 0.4) * cos(yaw), a.y, a.z + s * (width + 0.4) * sin(yaw));
+    // Miter the pavement with the same join on both sides of a bend.
+    let join=1;
+    if(last && b){
+      const incoming=angleTo(last,a), half=delta(angleTo(a,b)-incoming)*.5;
+      yaw=incoming+half;
+      join=min(1.42,1/max(.01,cos(half)));
+    }
+    for (let side of [-1,1]){
+      const offset=side*(width+.4);
+      pos.push(a.x+offset*join*cos(yaw),a.y,a.z+offset*join*sin(yaw));
+      markings.push(offset,lines?width:0,paintPath?.lengths[i]||0,paintPath?.length||0);
+      style.push(id,setback);
+    }
     if (!b) break;
     let k = i * 2;
     ix.push(k, k + 1, k + 2, k + 1, k + 2, k + 3);
@@ -266,8 +280,7 @@ function roadStrip(points, width, id, lines = true) {
       }
     if (!lines) continue;
     // Trim paint at intersections, not at every bend in a continuous road.
-    const trim = id === 3 || id === 4 ? 0 :
-      abs(a.x) <= 420 && abs(a.z) <= 420 && width >= 8 ? stopLine + 0.5 : 15;
+    const trim=setback;
     const start = max(0, trim - paintPath.lengths[i]),
       end = max(0, trim - (paintPath.length - paintPath.lengths[i + 1]));
     const run = len - start - end,
@@ -289,7 +302,7 @@ function roadStrip(points, width, id, lines = true) {
       );
     }
     for (let s of [-1, 1]) {
-      stripe((width - 0.48) * s, 0.125, run, 0xadb4c3, 0.021, 0.022, center);
+
       if (id === 4) {
         stripe(width * s, 0.27, len + 0.32, 0x333246, 0.46, 0.81);
         stripe(width * s, 0.29, len + 0.32, 0xff9259, 0.89, 0.07);
@@ -307,17 +320,7 @@ function roadStrip(points, width, id, lines = true) {
       for (let j = 17; j < run; j += 43) stripe(width * 0.27, 1.05, 1.05, 0x252737, 0.027, 0.012, center + j - run / 2);
     }
     if (id === 1) continue;
-    const divided = width >= 9 && id !== 4;
-    if (divided) {
-      for (let s of [-1, 1]) stripe(s * 0.18, 0.115, run, 0xf3b74e, 0.024, 0.022, center);
-    } else stripe(0, 0.14, run, 0xe09c41, 0.024, 0.022, center);
-    if (id === 3) continue; // Express lanes have their own continuous dash pattern.
-    for (let j = 3; j < run; j += 11) {
-      if (divided) stripe(0, 0.107, 0.23, 0xffdf95, 0.044, 0.032, center + j - run / 2);
-      if (width > 8)
-        for (let s of [-1, 1])
-          stripe(s * width * 0.49, 0.145, min(3, run - j), 0xb7bfcf, 0.021, 0.02, center + j - run / 2);
-    }
+    if(id===3)continue;
     // White lane arrows on long urban approaches, aligned with right-hand traffic.
     if (run > 65 && width >= 9 && width < 16 && id !== 4 && mid.y === 0) {
       for (let side of [-1, 1]) {
@@ -342,6 +345,8 @@ function roadStrip(points, width, id, lines = true) {
   }
   let g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('roadData',new T.Float32BufferAttribute(markings,4));
+  g.setAttribute('uv',new T.Float32BufferAttribute(style,2));
   g.setIndex(ix);
   let key = floor(points[0].x / 280) + ',' + floor(points[0].z / 280);
   if (!roadGroups.has(key)) roadGroups.set(key, []);
@@ -1338,10 +1343,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
           batch(edge.x, y + 0.4, edge.z, 0.3, 0.8, 0.3, 0x4a5478, yaw);
 
         }
-        if (n % 2 === 0) {
-          const lane = at(e.width * 0.5);
-          batch(lane.x, y + 0.06, lane.z, 0.22, 0.03, 4, 0xe8eeff, yaw);
-        }
+
       }
       if (n % 45 === 20 && [-1, 1].every((k) => surface({ x: x + c * (e.width + 1) * k, z: z + s * (e.width + 1) * k }).edge > 0.4)) {
         if (window.KIT?.['sign-highway-wide0']) {
@@ -1531,14 +1533,21 @@ function prepareCity() {
   east.layers.set(1);
   ground.layers.set(1);
   for (let list of roadGroups.values()) {
-    let xyz = [];
+    let xyz = [], marks=[], styles=[];
     for (let g of list) {
       let a = g.getAttribute('position');
-      for (let j of g.index.array) xyz.push(a.getX(j), a.getY(j), a.getZ(j));
+      const m=g.attributes.roadData,uv=g.attributes.uv;
+      for(let j of g.index.array){
+        xyz.push(a.getX(j),a.getY(j),a.getZ(j));
+        marks.push(m.getX(j),m.getY(j),m.getZ(j),m.getW(j));
+        styles.push(uv.getX(j),uv.getY(j));
+      }
       g.dispose();
     }
     let g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute('roadData',new T.Float32BufferAttribute(marks,4));
+    g.setAttribute('uv',new T.Float32BufferAttribute(styles,2));
     let m = mesh(scene, g, wet);
     m.layers.set(1);
     roadTiles.push(m);
