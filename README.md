@@ -1,6 +1,6 @@
-# Apex Shift • Afterglow | V20.1 • Living City
+# Apex Shift • Afterglow | V20.2 • Living City
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.1)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.2)
 
 ## V20 Living City
 

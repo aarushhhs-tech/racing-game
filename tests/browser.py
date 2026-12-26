@@ -33,6 +33,27 @@ def exercise(page):
         """)
 
     verify("return state==='home' && events.length===16")
+    verify_models = js("""async()=>{
+      const saved=profile.car;
+      for(const i of [0,1,2,3]){
+        setVehicle(i);
+        await car.userData.ready;
+        const d=car.userData;
+        if(!d.shell || !d.finish || d.wheels.length!==4 || d.lenses.length!==2)return false;
+        const p={...player,load:.027,v:15,brake:true,steer:.6,roll:0,squat:0};
+        pose(car,p,.03);
+        if(d.shell.rotation.x!==p.load || d.brakeGlow[0].material.opacity<.5)return false;
+        for(const w of d.wheels){
+          if(!w.userData.radius || w.position.y!==w.userData.restY || !w.rotation.x)return false;
+          if((w.position.z<0)!==!!w.rotation.y)return false;
+        }
+      }
+      setVehicle(saved);
+      await car.userData.ready;
+      return true;
+    }""")
+    assert verify_models and not errors, errors
+    print("Four body mounts, wheel radii, steering and brake lights passed")
     js("profile.quality=0;resize();profile.sound=false;profile.cinema=true")
     draw()
     page.keyboard.press("t")

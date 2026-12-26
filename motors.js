@@ -116,7 +116,7 @@
       }
     beam(power, [-0.635, 0.23, 0.312], [0, 0.358, 0.315], 0.034, accent);
     beam(power, [0, 0.358, 0.315], [0.635, 0.23, 0.312], 0.034, accent);
-    const bumper = box(obj, 0, 0.255, r + 0.035, 1.77, 0.155, 0.115, trim);
+    const bumper = data.modelId ? new T.Group() : box(obj, 0, 0.255, r + 0.035, 1.77, 0.155, 0.115, trim);
     const caseBox = box(data.chassis, 0, z, 1.69, 1.35, 0.07, 0.57, trim);
     data.features = { power, caseBox, hinges, signals, lampSet, bumper };
   }
@@ -136,7 +136,7 @@
     caseBox.visible = hinges[3].visible;
     for (const [s, o] of signals) o.visible = blink === s && sin(clock * 9) > 0;
     for (const o of lampSet) o.visible = !profile.lightsOff;
-    if (p.damage > 67 && bumper.visible && state === 'drive') {
+    if (!data.modelId && p.damage > 67 && bumper.visible && state === 'drive') {
       drop = { t: 0, x: p.x - 2 * sin(p.yaw), y: p.y, z: p.z + 2 * cos(p.yaw), yaw: p.yaw };
     }
     bumper.visible = !(p.damage > 67);

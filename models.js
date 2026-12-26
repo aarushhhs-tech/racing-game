@@ -110,6 +110,7 @@ function loadModel(id) {
   }));
 }
 // Fit a model to the old car's footprint, facing -z, then rebuild four spinning wheels.
+const lensProfiles=new Map();
 function fitModel(car, source, id) {
   const data = car.userData,
 
@@ -135,9 +136,14 @@ function fitModel(car, source, id) {
     if (id!=='police' && (id==='m4' ? o.material.name==='Material_692' :
         /EXT_Carpaint|Paint_Material|Paint_Geo|2017Paint/i.test(o.material.name))) {
       const finish = data.finish ??= new T.MeshPhysicalMaterial({
-        color:data.config.color,metalness:.48,roughness:.23,clearcoat:1,
-        clearcoatRoughness:.105,envMapIntensity:1.28,side:T.DoubleSide
+        color:data.config.color,metalness:.58,roughness:.285,clearcoat:.74,
+        clearcoatRoughness:.16,envMapIntensity:.82,side:T.DoubleSide
       });
+      // Compress bright reflections on clearcoat without dimming street lights.
+      finish.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+          'outgoingLight = outgoingLight / (1.0 + .87 * outgoingLight);\n#include <opaque_fragment>');
+      };
       o.material=finish;
     }
     let names = '';
@@ -147,7 +153,9 @@ function fitModel(car, source, id) {
     if (d.z < 1.1 && d.y < 1.1 && abs(c.x) > 0.4) parts[(c.x > 0) + 2 * (c.z > 0)].push(o);
   });
 
-  car.add(holder);
+  const shell=data.shell=new T.Group();
+  car.add(shell);
+  shell.add(holder);
   if (parts.every((p) => p.length)) {
     data.wheels.splice(0, data.wheels.length);
     for (const group of parts) {
@@ -158,19 +166,52 @@ function fitModel(car, source, id) {
       car.add(pivot);
       car.updateMatrixWorld(true);
       group.forEach((o) => pivot.attach(o));
-      data.radius = (b.max.y - b.min.y) / 2;
+      const radius=(b.max.y-b.min.y)/2;
+      pivot.userData.radius=radius;
+      pivot.userData.restY=pivot.position.y;
+      data.radius=radius;
       data.wheels.push(pivot);
     }
   }
   data.leds = [];
   data.glass = [];
-  for (const side of [-1,1]) {
-    const rear=lengths[id]*.49, y=id==='porsche'?.65:.75;
-    const glow=lamp(car,side*.65,y+.06,rear-.055,0xff1432,.86,.18);
-    glow.material=glow.material.clone();
-    (data.brakeGlow ??= []).push(glow);
-    const running=lamp(car,side*.68,.61,-rear,0xbce8ff,.92,.58);
-    data.leds.push(running);
+  // Record the surface at each lamp position once per model, in car space.
+  if(!lensProfiles.has(id)){
+    const [x,y,span,frontX,frontY]=({
+      m4:[.675,.805,.36,.69,.64],m5:[.66,.84,.43,.68,.665],
+      amg:[.63,.775,.4,.69,.676],porsche:[.64,.746,.39,.66,.756]
+    })[id]||[.62,.74,.42,.69,.65];
+    const ray=new T.Raycaster(),points=[];
+    holder.updateWorldMatrix(true,true);
+    for(const end of [1,-1]){
+      const start=end>0?x:frontX,h=end>0?y:frontY,width=end>0?span:.265;
+      const row=[];
+      for(let i=-2;i<=2;i++){
+        const u=start+i*width/4,v=h+(end>0?.014:.028)*i;
+        ray.set(new V(u,v,3*end),new V(0,0,-end));
+        const hit=ray.intersectObject(holder,true)[0];
+        row.push(new V(u,v,(hit && abs(hit.point.z)>lengths[id]*.3?hit.point.z:end*lengths[id]*.45)+end*.018));
+      }
+      points.push(row);
+    }
+    lensProfiles.set(id,points);
+  }
+  data.lenses=[];
+  for(const [i,row] of lensProfiles.get(id).entries()){
+    const lens=new T.MeshBasicMaterial({color:i?0xd4eeff:0xff1837});
+    data.lenses.push(lens);
+    for(const side of [-1,1]){
+      const pts=row.map(v=>new V(side*v.x,v.y,v.z));
+      const strip=new T.TubeGeometry(new T.CatmullRomCurve3(pts),8,i?.014:.019,5,false);
+      const led=new T.Mesh(strip,lens);
+      shell.add(led);
+      const v=pts[2],glow=lamp(shell,v.x,v.y,v.z+(i?-.035:.035),i?0xcbe9ff:0xff1432,i?.72:.84,i?.42:.18);
+      if(i)data.leds.push(led,glow);
+      else{
+        glow.material=glow.material.clone();
+        (data.brakeGlow??=[]).push(glow);
+      }
+    }
   }
 }
 const shapeVehicle = vehicle;
