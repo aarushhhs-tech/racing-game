@@ -1,8 +1,10 @@
-# Apex Shift • Afterglow | V20.3 • Living City
+# Apex Shift • Afterglow | V20.4 • Living City
 
-[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.3)
+[Play Apex Shift](https://aarushhhs-tech.github.io/racing-game/?v=20.4)
 
 ## V20 Living City
+Press M and select East to see the airport, Windmill Valley and Hikari Pass. Open Places to route to the terminal, the wind farm or the summit loop. Zoom into downtown for store names.
+
 
 In free roam, freeway drivers signal before passing slower cars. They check for approaching traffic in the other lane. Downtown drivers wait for crossing vehicles to clear. Look for the new shop windows, pedestrians and colored reflections along the main avenues after dark.
 

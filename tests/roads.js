@@ -22,3 +22,8 @@
   console.log('Roads',streets.length,'GPS nodes',visited.size,'samples',samples,'blocked',errors.length,errors.slice(0,10));
   assert.equal(errors.length,0);
 }
+assert.equal(ext.valleyTowers.length,6);
+for (const target of ext.westPlaces.slice(-3)) {
+  const route=routeTo(home,target);
+  assert.ok(route.length>4 && route.every((v,i)=>i===0 || dist(v,route[i-1])<155),target.name);
+}

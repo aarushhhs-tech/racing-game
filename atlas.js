@@ -83,6 +83,7 @@
       btn('atlasIn', '+', 'ghost', 'aria-label="Zoom in"') +
       btn('atlasOut', '−', 'ghost', 'aria-label="Zoom out"') +
       btn('atlasCore', 'Core') +
+      btn('atlasEast','East') +
       btn('atlasHere', 'Me') +
       btn('atlasFit', 'All') +
       '</div><small class=mapTip>Drag to pan　 /　 Tap a road to drop a pin</small></div><div class=events><div class=row><h2>Port Luma</h2>' +
@@ -156,6 +157,8 @@
         focus(point(0, -20), 5);
         drawMap(false);
         break;
+      case 'atlasEast':
+        focus(point(1310,65),3);drawMap(false);break;
       case 'atlasHere':
         focus(driverPos(), 7);
         drawMap(false);
@@ -185,8 +188,50 @@
     }
     return true;
   };
+  // Use the same dimensions as the eastern terrain and terminal geometry.
+  ext.eastMap=({ctx:g,xy,scale,small,p})=>{
+    if(small && p.x<420)return;
+    const rect=(x,z,w,h,c)=>{
+      const [u,v]=xy({x,z});
+      g.fillStyle=c;g.fillRect(u-w*scale/2,v-h*scale/2,w*scale,h*scale);
+    };
+    rect(1335,100,1180,1500,'#152e30');
+    rect(1290,-383,1070,226,'#273650');
+    rect(1200,-230,260,50,'#55728d');
+    rect(1200,-266,239,9,'#83d7ed');
+    rect(1430,-240,24,24,'#8499bd');
+    for(const x of [1000,1130,1260,1390]){
+      rect(x,-350,6,37,'#d3e7fa');rect(x,-350,36,6,'#d3e7fa');
+      rect(x,-335,13,3,'#adc5e9');
+    }
+    for(const [x,z] of [[930,440],[1220,520],[1180,220]])rect(x,z,20,15,'#c48861');
+    if(!small)for(let i=0;i<7;i++){
+      const [x,y]=xy({x:1855,z:-255+i*135});
+      for(let j=0;j<5;j++){
+        g.beginPath();g.ellipse(x,y,(125-19*j)*scale,(86-13*j)*scale,-.42,0,TAU);
+        g.strokeStyle='#41706790';g.lineWidth=.85;g.stroke();
+      }
+    }
+    if(scale>.19)for(const tower of ext.valleyTowers){
+      const [x,y]=xy(tower);
+      g.beginPath();
+      for(let j=0;j<3;j++){g.moveTo(x,y);g.lineTo(x+5*sin(j*TAU/3),y+5*cos(j*TAU/3));}
+      g.strokeStyle='#adf6d7';g.lineWidth=1.35;g.stroke();
+    }
+  };
+  ext.mapDetail=({ctx:g,xy,scale,line,small,p})=>{
+    if(small && p.x<420)return;
+    g.save();
+    g.setLineDash([max(2,scale*9),max(2,scale*6)]);
+    line([point(765,-420),point(1794,-420)],'#c6deff',max(1,scale*2));
+    g.setLineDash([]);
+    for(const e of ext.tunnelRoads)line([e.a,e.b],'#15122c',max(2,scale*15));
+    for(const e of ext.tunnelRoads)line([e.a,e.b],'#77e4ff',max(1,scale*2.5));
+    g.restore();
+  };
+  const bounds=mapBounds();
   function bounded(x, z) {
-    return point(clamp(x, -2520, 830), clamp(z, -1500, 2470));
+    return point(clamp(x,bounds.x0-70,bounds.x1+70),clamp(z,bounds.z0-70,bounds.z1+70));
   }
   ext.viewport = (w, h, base, cx, cz) => {
     const scale = base * zoom;
@@ -342,6 +387,9 @@
     if (zoom >= 2)
       for (let a of hits) if (a.x !== tx || a.y !== ty) label(a.x, a.y - 21, a.name, '#f2f5ff', 10);
     for (let [x, z, n] of [
+      [1230,-474,'EAST BAY'],
+      [1140,508,'WINDMILL VALLEY'],
+      [1725,409,'HIKARI PASS'],
       [-1750, 1640, 'MESA PARK GP'],
       [-145, -1110, 'CLOUDRISE'],
       [-1330, -420, 'WEST HILLS'],
@@ -388,6 +436,14 @@
     g.stroke();
     g.fill();
     g.restore();
+    if(zoom>=4){
+      for(const f of ext.shopFronts){
+        const [x,y]=xy(f);
+        if(x<0||x>w||y<0||y>h)continue;
+        circle(x,y,2.6,'#'+f.hue.toString(16));
+        if(zoom>=8)label(x+f.side*52,y,['Loop Vinyl','North Coffee','24 Mart','Sol Photo'][[0xef5795,0xffab50,0x4ce8b2,0x789aff].indexOf(f.hue)],'#ffe2b8',10);
+      }
+    }
     const meters = [10, 25, 50, 100, 200, 500, 1000].find((n) => n * scale >= 34) || 1000;
     g.fillStyle = '#e6f1ff';
     g.fillRect(15, 24, meters * scale, 2);

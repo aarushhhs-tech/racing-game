@@ -304,6 +304,13 @@ function roadStrip(points, width, id, lines = true) {
     for (let s of [-1, 1]) {
 
       if (id === 4) {
+        // Leave the common mouth of the elevated return loop open to both lanes.
+        if(mid.y>51 && mid.x>1600 && mid.x<1695){
+          const x=mid.x+s*width*cos(mid.yaw),z=mid.z+s*width*sin(mid.yaw);
+          const loop=points[0].y>50;
+          if(loop ? x>=1648 && abs(z+125-(x-1650)*.15)<14 :
+            abs(hypot(x-1650,z+150)-25)<14)continue;
+        }
         stripe(width * s, 0.27, len + 0.32, 0x333246, 0.46, 0.81);
         stripe(width * s, 0.29, len + 0.32, 0xff9259, 0.89, 0.07);
       }

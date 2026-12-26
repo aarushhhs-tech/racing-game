@@ -3,6 +3,14 @@
   const curve = (anchors, width, id, segments) => {
     const c = new T.CatmullRomCurve3(anchors.map(([x, z, y = 0]) => new V(x, y, z)));
     const pts = c.getSpacedPoints(segments).map((p) => point(p.x, p.z, p.y));
+    // Level the last approach before the two decks overlap.
+    if(id===4){
+      const end=pts.at(-1);
+      for(const p of pts)if(p.z < -80){
+        const t=clamp((dist(p,end)-44)/54,0,1);
+        p.y=mix(end.y,p.y,t*t*(3-2*t));
+      }
+    }
     roadStrip(pts, width, id);
     return pts;
   };
@@ -66,7 +74,7 @@
   });
   const top = pass[pass.length - 1];
   batch(top.x, top.y + 9, top.z - 22, 2, 18, 2, 0xd5d9e6);
-  batch(top.x, top.y + 19, top.z - 22, 12, 3, 1, 0xffe27a);
+  batch(top.x, top.y + 19, top.z - 22, 2.3, 1.2, 2.3, 0xff3847);
   for (let i = 0; i < 7; i++) {
     const h = 45 + (i % 3) * 25;
     for (let step = 0; step < 4; step++)

@@ -255,3 +255,99 @@
   }
   flushWorld();
 })();
+
+// East Bay airport and the valley ridge share their landmarks with the atlas.
+(() => {
+  const amber=0xffbe55, ice=0x85eeff;
+  const prop=(x,y,z,w,h,d,c,rot=0)=>batch(x,y,z,w,h,d,c,rot,unlit,0,0,false);
+  for(const side of [-1,1]){
+    for(let x=775;x<1800;x+=20){
+      if(side===1 && (abs(x-900)<23 || abs(x-1500)<23))continue;
+      prop(x,.11,-420+side*32,.58,.17,.44,x>1640?amber:ice);
+    }
+    for(const start of [790,1770])for(let i=0;i<6;i++)
+      prop(start,.034,-420+side*(4+i*4.4),19,.032,2,0xebedf2);
+    for(let x=832;x<1750;x+=120)prop(x,.037,-420+side*12,14,.034,2.6,0xdde1ec);
+  }
+  // The concourse faces the taxiway. Keep its overhead canopy off the runway.
+  prop(1200,7,-264,238,.72,17,0x223554);
+  prop(1200,7,-272.6,238,.24,.24,ice);
+  for(let j=-9;j<=9;j++){
+    const x=1200+j*12.7;
+    batch(x,3.5,-270,.68,7,.68,0x445879);
+    prop(x,3.5,-255.7,11.9,6,.32,0x28557a);
+    for(let n=-2;n<=2;n++)prop(x+n*2.32,3.5,-256,.11,6,.18,0x96ceeb);
+    prop(x,6.26,-262,9,.12,.55,j%3?ice:amber);
+    if(j%3===0)sign(x,5,-270.4,PI,6.5,1.5,'GATE  '+(4+j/3),'#091934','#ffe18b');
+  }
+  sign(1200,14,-256.6,PI,84,6.8,'PORT LUMA   /   EAST BAY','#0a1630','#9aefff');
+  for(let j=0;j<4;j++){
+    const x=1000+130*j;
+    for(const s of [-1,1]){
+      prop(x+16*s,4.3,-350,4,.48,6,s<0?0xfa3751:0x5fffb0);
+      prop(x+4*s,3,-355,3,3,6,0x546284);
+      prop(x+4*s,3,-358.2,2.3,2.3,.18,0x151a2b);
+      prop(x+s*20,.04,-351,.16,.04,36,amber);
+    }
+    for(let k=0;k<8;k++)prop(x,5,-360+2.4*k,5.06,.52,1.3,0x1f4a67);
+  }
+  const positions=ext.valleyTowers=[],rotors=[];
+  const rng=seedRand(298);
+  for(const [x,z] of [[953,415],[1008,455],[1088,435],[1172,410],[1280,461],[1333,398]]){
+    if(surface({x,z}).edge<35||obstruction(x,z,0,4))continue;
+    const height=44+rng()*16;
+    positions.push({x,z});
+    batch(x,height/2,z,2.4,height,2.4,0xc2cdda);
+    prop(x,height,z,4.2,3.5,7,0xf1f6ff);
+    prop(x,height+2,z,.62,.53,.62,0xff2645);
+    rotors.push({x,z:z-4,height,phase:rng()*TAU});
+  }
+  const blades=new T.InstancedMesh(cubeGeo,lit,rotors.length*3);
+  blades.frustumCulled=false;blades.count=0;blades.layers.set(1);
+  blades.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(blades);
+  const before=ext.city;
+  ext.city=dt=>{
+    before?.(dt);
+    blades.count=0;
+    for(const r of rotors){
+      if(dist(cam.position,r)>[270,440,610][profile.quality])continue;
+      for(let i=0;i<3;i++){
+        const a=r.phase+i*TAU/3+(calm?0:worldTime*.83);
+        dummy.position.set(r.x-sin(a)*10,r.height+cos(a)*10,r.z);
+        dummy.rotation.set(0,0,a,'XYZ');dummy.scale.set(1.42,20,.51);
+        dummy.updateMatrix();blades.setMatrixAt(blades.count++,dummy.matrix);
+      }
+    }
+    blades.visible=blades.count>0;
+    if(blades.visible)blades.instanceMatrix.needsUpdate=true;
+  };
+  const summit=streets.filter(e=>e.id===4&&e.a.x>1500).at(-1).b;
+  // Return to the downhill lane without reversing at the end of the climb.
+  const roundabout=Array.from({length:41},(_,i)=>{
+    const angle=i*TAU/40;
+    return point(summit.x-25*sin(angle),summit.z-25+25*cos(angle),summit.y);
+  });
+  roundabout[0]=roundabout[40]=summit;
+  roadStrip(roundabout,9,4);
+  paveNew();
+  const cx=summit.x,cz=summit.z-25;
+  for(let j=0;j<40;j++){
+    const a=j*TAU/40,x=cx-25*sin(a),z=cz+25*cos(a);
+    if(j%4===0)prop(x,26,z,3.1,52,3.1,0x4c4d63);
+    prop(x,52.8,z,4.8,2,24,0x414459,-a);
+    if(j%4===0)prop(cx-37*sin(a),53.5,cz+37*cos(a),.36,.64,.36,ice);
+  }
+  for(let i=0;i<4;i++)prop(cx,53+i*2,cz,22-i*3,2,22-i*3,0x27364b);
+  for(const side of [-1,1]){
+    prop(cx+side*5,62,cz,1,8,1,0xb3ccd8);
+    prop(cx+side*5,65.9,cz,1.1,.3,1.1,amber);
+  }
+  sign(cx,61,cz+6,0,18,3,'HIKARI   /   54 M','#101632','#c7faff');
+  sign(cx+6,61,cz,PI/2,18,3,'HIKARI   /   54 M','#101632','#c7faff');
+  ext.westPlaces.push(
+    {...point(1200,-300),name:'East Bay terminal',info:'Gates and aircraft apron',c:'#8adffd'},
+    {...point(1100,315+340*35/740),name:'Windmill Valley',info:'Ridge turbine drive',c:'#91e9ba'},
+    {...summit,name:'Hikari Summit',info:'Mountain lookout',c:'#ffc779'}
+  );
+  flushWorld();
+})();

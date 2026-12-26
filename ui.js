@@ -44,7 +44,7 @@ function primary(action, label) {
 }
 function bar() {
   return (
-    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V20.3</b> <span class="cyan hideSmall"> /  ' +
+    '<header><div class="cluster"><i class="emblem"></i><span class="chip">PORT LUMA <b class="lime">V20.4</b> <span class="cyan hideSmall"> /  ' +
     (ext.sandbox ? 'SANDBOX' : ['MIDNIGHT', 'SUNSET', 'DAYBREAK', 'TIME CYCLE'][profile.sky]) +
     '</span></span></div><div class="wallet cluster"><span class=cyan>' +
     profile.rep +
@@ -762,6 +762,7 @@ function drawMap(small) {
       ctx.fillStyle = color;
       ctx.fill();
     }
+  ext.eastMap?.({ctx,xy,scale,small,p});
   const [lotX, lotY] = xy({ x: -26, z: 65 });
   ctx.fillStyle = '#48577a';
   ctx.fillRect(lotX - 11.5 * scale, lotY - 8 * scale, 23 * scale, 16 * scale);
@@ -800,6 +801,7 @@ function drawMap(small) {
   if (!small || (abs(p.x) < 820 && abs(p.z) < 930))
     for (const path of expressWays) line(path.points, '#b9864d', max(1.8, scale * 9));
   if (!small || (p.x < -780 && p.z > 970)) line(mesaCircuit.points, '#fc795f', max(2, scale * 14));
+  ext.mapDetail?.({ctx,xy,scale,small,p,line});
   if (!small) {
     ext.drawAtlas({ ctx, xy, w, h, line, dot, p, scale });
     ctx.restore();
