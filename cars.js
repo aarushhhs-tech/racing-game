@@ -678,6 +678,7 @@ function pose(car, p, dt) {
   let data = car.userData;
   if (data.chassis || data.shell) {
     if(!data.shell)dent(data, p.damage || 0);
+    else if(data.cracks)data.cracks.visible=(p.damage||0)>=48;
     for (const led of data.leds) led.visible = !profile.lightsOff && (p.damage||0) < 85;
     for (let i = 0; i < data.glass.length; i++) data.glass[i].visible = p.damage < 36 + i * 19;
     let kit = data.setup;

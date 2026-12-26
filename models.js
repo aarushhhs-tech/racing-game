@@ -110,7 +110,7 @@ function loadModel(id) {
   }));
 }
 // Fit a model to the old car's footprint, facing -z, then rebuild four spinning wheels.
-const lensProfiles=new Map();
+const lensProfiles=new Map(), windshieldProfiles=new Map();
 function fitModel(car, source, id) {
   const data = car.userData,
 
@@ -195,6 +195,31 @@ function fitModel(car, source, id) {
       points.push(row);
     }
     lensProfiles.set(id,points);
+  }
+  if(data.cracks){
+    // Fit fracture lines to the sloping windscreen, never to the old detached body.
+    if(!windshieldProfiles.has(id)){
+      const ray=new T.Raycaster(),profile=[];
+      const [top,bottom]=({m4:[-.24,-1.08],m5:[-.28,-1.16],amg:[.11,-.75],porsche:[-.12,-1.03]})[id]||[-.2,-1];
+      for(let j=0;j<=8;j++){
+        const z=mix(top,bottom,j/8);
+        ray.set(new V(.18,3,z),new V(0,-1,0));
+        const hit=ray.intersectObject(holder,true)[0];
+        profile.push([z,hit?.point.y??mix(1.4,.91,j/8)]);
+      }
+      windshieldProfiles.set(id,profile);
+    }
+    const line=windshieldProfiles.get(id);
+    const g=data.cracks.geometry, pos=g.attributes.position;
+    g.computeBoundingBox();
+    const {min:lo,max:hi}=g.boundingBox;
+    for(let j=0;j<pos.count;j++){
+      const x=pos.getX(j),t=1+6*(hi.y-pos.getY(j))/(hi.y-lo.y),k=floor(t);
+      const [z,y]=line[k],[zz,yy]=line[k+1];
+      pos.setXYZ(j,x,mix(y,yy,t-k)+.019-.09*(x*x-.0324),mix(z,zz,t-k));
+    }
+    pos.needsUpdate=true;g.computeBoundingSphere();g.computeBoundingBox();
+    shell.add(data.cracks);
   }
   data.lenses=[];
   for(const [i,row] of lensProfiles.get(id).entries()){

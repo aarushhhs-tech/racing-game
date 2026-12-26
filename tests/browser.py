@@ -146,7 +146,7 @@ def exercise(page):
     verify("""
       action('night');action('n-meetgo');profile.weather=2;
       player.damage=75;pose(car,player,0);
-      return car.userData.cracks.visible && surface(player).y===-9
+      return car.userData.cracks.parent===car.userData.shell && car.userData.cracks.visible && surface(player).y===-9
     """)
     draw()
     verify("player.damage=0;pose(car,player,0);return !car.userData.cracks.visible&&!rain.visible")
