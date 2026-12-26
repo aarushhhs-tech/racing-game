@@ -226,7 +226,9 @@ function surface(p) {
   for (let e of byCell.get(cellKey(p.x, p.z)) || streets) {
     let q = closest(p, e.a, e.b),
       edge = q.d - e.width;
-    if (!best || edge < best.edge) best = { ...q, edge, e };
+    // At stacked crossings choose a reachable deck before comparing widths.
+    const penalty=p.y!=null && abs(q.y-p.y)>=2 ? 100 : 0;
+    if (!best || edge+penalty < best.score) best = { ...q, edge, e, score:edge+penalty };
   }
   return best;
 }
@@ -764,7 +766,7 @@ function docks() {
       let bz = z - 53 + k * 35;
       lampPost(408, bz, 0, 0xff9c3a, 9);
       lampPost(432, bz, 0, 0xffbe51, 9);
-      if(abs(bz)<35)continue;
+      if(abs(bz)<35 || abs(abs(bz)-280)<36)continue;
       batch(431.4, 0.46, bz, 1, 0.88, 35, 0x7f6652);
       batch(431.4, 0.92, bz, 1, 0.09, 34.6, 0xff7f18);
     }
@@ -855,6 +857,7 @@ function makeLoop() {
     if (tunnel) {
       batch(p.x, 9, p.z, 33, 1, 35.3, 0x171a2b);
       for (let s of [-1, 1]) {
+        if(s===1 && abs(abs(p.z)-280)<=70)continue;
         batch(p.x + s * 15.4, 4, p.z, 1.47, 9.3, 35.4, 0x282340);
         batch(p.x + s * 14.56, 2, p.z, 0.19, 0.28, 35.3, 0x22aaff);
         batch(p.x + s * 7, 8.4, p.z, 0.47, 0.31, 32, 0xc4d6ff);
@@ -933,6 +936,7 @@ docks();
 function skyline() {
   const rng = seedRand(800);
   function tower(x, z, w, h, c) {
+    if(abs(abs(x)-280)<36)return;
     let tiers = Math.ceil(h / 68);
     for (let j = 0; j < tiers; j++) {
       let sw = w * (1 - (0.32 * j) / tiers),
@@ -1328,7 +1332,7 @@ midRoad(curve([[-750, 0], [-950, -90], [-1150, -40], [-1420, 90], [-1700, 200]])
         const at = (o) => ({ x: x + c * o * side, z: z + s * o * side });
         const edge = at(e.width + 1);
         if (n % 10 === 0 && surface(edge).edge>.4) lampPost(at(e.width + 2).x, at(e.width + 2).z, y, 0xffc46a, 11);
-        if ((x>-745 || z>975) && surface(edge).edge > 0.4 && hypot(edge.x+880,edge.z-1075)>17 && !(abs(x)<21 && abs(z-560)<24) && !(abs(z)<24&&abs(abs(x)-560)<24) && !(abs(z-900)<25&&abs(x)>570&&abs(x)<625)) {
+        if (!(abs(x-560)<5 && abs(z-315)<20) && (x>-745 || z>975) && surface(edge).edge > 0.4 && hypot(edge.x+880,edge.z-1075)>17 && !(abs(x)<21 && abs(z-560)<24) && !(abs(z)<24&&abs(abs(x)-560)<24) && !(abs(z-900)<25&&abs(x)>570&&abs(x)<625)) {
           batch(edge.x, y + 0.65, edge.z, 0.25, 0.65, 6.2, 0x626e8b, yaw);
           batch(edge.x, y + 1, edge.z, 0.27, 0.07, 6.2, n%5 ? 0x376393 : 0x7ce1ff, yaw);
           batch(edge.x, y + 0.4, edge.z, 0.3, 0.8, 0.3, 0x4a5478, yaw);
@@ -1543,7 +1547,7 @@ function prepareCity() {
   for (let i = 0; i < 95; i++) {
     let x = rand() * 1450 - 725,
       z = rand() * 1180 - 590;
-    if (surface({ x, z }).edge < 40 || x < -600 || max(abs(x), abs(z)) < 626 || (x > 584 && abs(z) < 73)) continue;
+    if ((x>550 && (abs(z-315)<56 || abs(z)<125)) || surface({ x, z }).edge < 40 || x < -600 || max(abs(x), abs(z)) < 626 || (x > 584 && abs(z) < 73)) continue;
     let h = 20 + rand() * 160;
     batch(x, h * 0.5, z, 22 + rand() * 30, h, 35, 0x767a95, 0, coldFacades);
     batch(x, h, z, 19, 0.7, 35, pick(neon));

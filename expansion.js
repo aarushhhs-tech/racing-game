@@ -15,7 +15,8 @@
   }
   // Land under the new areas, and two links from the freeway.
   batch(1335, -0.35, 100, 1180, 0.5, 1500, 0x14241f);
-  straight(560, 0, 760, 0, 9);
+  // Split the surface approach from the descending B1 driveway.
+  roadStrip([[560,0],[579,0],[603,-24],[630,-51],[663,-63],[712,-64],[760,-64]].map(([x,z])=>point(x,z)),9,3);
   straight(560, 315, 760, 315, 9);
   straight(760, 0, 760, 315, 9);
 
@@ -36,8 +37,9 @@
   }
 
   // Airport: a long runway, taxiway, terminal, control tower and parked planes.
-  straight(760, 0, 760, -420, 9);
-  straight(760, -420, 1800, -420, 30);
+  straight(760, 0, 760, -64, 9);
+  straight(760, -64, 760, -420, 9);
+  for(const [x,end] of [[760,900],[900,1500],[1500,1800]])straight(x,-420,end,-420,30);
   straight(900, -420, 900, -300, 10);
   straight(900, -300, 1500, -300, 10);
   straight(1500, -300, 1500, -420, 10);

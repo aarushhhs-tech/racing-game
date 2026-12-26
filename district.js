@@ -313,7 +313,7 @@ ext.city = (dt) => {
 };
 // The old apron doubles as a closed collision arena.
 south([-378, 695], [-431, 723], [-510, 723]);
-roadStrip([point(-531, 723), point(-484, 723)], 52, 0, false);
+roadStrip([point(-531, 723), point(-510, 723), point(-484, 723)], 52, 0, false);
 paveNew();
 let apron = mesh(scene, planeGeo, wet, -507.5, -0.02, 723);
 apron.layers.set(1);
@@ -350,7 +350,12 @@ carPark.layers.set(1);
 carPark.rotation.x = -PI / 2;
 carPark.scale.set(128, 80, 1);
 batch(754, -1.04, 0, 166, 1.2, 85, 0x171629);
-batch(764, 11, 0, 145, 23, 84, 0x292947);
+// A clear span over the country road, with piers outside the travel lanes.
+batch(764, 16, 0, 145, 16, 84, 0x292947);
+for(const x of [703,820])for(const z of [-34,34]){
+  batch(x,4,z,3,8,3,0x3e4158);
+  batch(x,6,z,3.1,.28,3.1,0x52deed);
+}
 for (let s of [-1, 1]) {
   batch(650, -3.5, s * 10.7, 97, 12, 0.8, 0x292348);
   batch(756, -5, s * 40, 172, 8, 1, 0x1d1e3c);
